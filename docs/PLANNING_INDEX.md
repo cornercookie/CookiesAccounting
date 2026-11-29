@@ -2,7 +2,7 @@
 
 > 列出所有功能規劃文件，對應狀態與位置。依「開發流程」：Planning → Design（合併 Implementation）→ 三階段審查 → 實作 → 三階段審查 → 更新 Design.md。
 >
-> **狀態表已過時。** 下表仍把多項已提交功能標成未實作。是否可用以程式與 git 提交為準，不要用本表判斷。
+> 狀態依 2026-11-29 全面盤點（對照各任務 planning.md 驗收條件、程式碼與測試）更新。
 
 ## 任務編號規範
 
@@ -19,31 +19,41 @@
 
 | 編號 | 功能名稱 | 資料夾 | Planning | Design | 審查狀態 | 實作狀態 | 備註 |
 |------|----------|--------|----------|--------|----------|----------|------|
-| **[#1]** | **重複記錄/固定開銷** | `[#1]_recurring-entries/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ✅ **已實作** | ledger.php 整合 |
-| **[#2]** | **類別管理** | `[#2]_category-management/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ✅ **已實作** | admin/category_management.php |
-| **[#3]** | **轉帳記錄** | `[#3]_transfer-entry/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ✅ **已實作** | entries.type 包含 transfer |
-| **[#4]** | **登入異常通知** | `[#4]_login-anomaly-notice/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ✅ **已實作** | login_sessions 表、儀表板提醒 |
-| **[#5]** | **預算警示** | `[#5]_budget-alerts/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ✅ **已實作** | ledger.php、dashboard.php 整合 |
-| **[#6]** | **資安修復** | `[#6]_security-fix/` | ✅ | ✅ | - | ✅ **已完成** | SEC-002~005 已修復 |
-| **[#7]** | **匯入 CSV 明細** | `[#7]_csv-import/` | ✅ v1.2 | ✅ v1.0 | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **部分實作** | import_csv.php 存在 |
-| **[#8]** | **PDF 匯出月結單** | `[#8]_pdf-export/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **部分實作** | export_pdf.php 存在 |
-| **[#9]** | **Excel 匯出** | `[#9]_excel-export/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **待實作** | |
-| **[#10]** | **年/季報表** | `[#10]_yearly-quarterly-report/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **部分實作** | yearly/quarterly_report.php 存在 |
-| **[#11]** | **跨帳本彙總** | `[#11]_cross-ledger-summary/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **待實作** | |
-| **[#12]** | **收據上傳/OCR** | `[#12]_receipt-upload/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **部分實作** | view_receipt.php、ai_parse.php 存在 |
-| **[#13]** | **帳本統計圖表** | `[#13]_ledger-statistics/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **部分實作** | ledger.php 類別統計 SVG |
-| **[#14]** | **AI 語音記帳** | `[#14]_ai-voice-entry/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **待實作** | |
-| **[#15]** | **快速輸入輔助** | `[#15]_quick-entry-assist/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ⏳ / Security ⏳ | ⏳ **待實作** | |
-| **[#16]** | **全文搜尋** | `[#16]_full-text-search/` | ✅ | ✅ | 設計階段：Spec ⏳ / Code ⏳ / Security ⏳ | ⏳ **待實作** | search.php 待建立，含 DESIGN_REVIEW.md |
-| **[#17]** | **行事曆視圖** | `[#17]_calendar-view/` | ✅ | ❌ | - | ⏳ **待實作** | 含 review_report_part1-3.md |
-| **[#18]** | **比較報表** | `[#18]_comparison-report/` | ✅ | ❌ | - | ⏳ **待實作** | |
-| **[#19]** | **分類預算** | `[#19]_category-budget/` | ✅ | ✅ | 設計階段：Spec ⏳ / Code ⏳ / Security ⏳ | ⏳ **待實作** | 已有 Design.md |
-| **[#20]** | **記帳確認回饋** | `[#20]_entry-acknowledgement/` | ✅ | ❌ | - | ⏳ **待實作** | |
-| **[#21]** | **家庭備忘錄** | `[#21]_family-notes/` | ✅ | ❌ | - | ⏳ **待實作** | |
-| **[#22]** | **轉帳對帳** | `[#22]_transfer-reconciliation/` | ✅ | ❌ | - | ⏳ **待實作** | |
-| **[#23]** | **匯出更多格式** | `[#23]_export-more-formats/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | 匯出 CSV/JSON/單筆傳票 PDF |
-| **[#24]** | **多幣別** | `[#24]_multi-currency/` | ✅ | ❌ | - | ⏳ **待實作** | |
+| **[#1]** | **重複記錄/固定開銷** | `[#1]_recurring-entries/` | ✅ | ✅ | REVIEW_REPORT_PART4.md | ⏳ **部分實作** | 站台 admin 編輯／停用分支無效（ledger.php 以 ledger_access.role 比對 'admin'，該欄只允許 owner/member/viewer） |
+| **[#2]** | **類別管理** | `[#2]_category-management/` | ✅ | ✅ | Design 內審查 | ✅ **已完成** | admin/category_management.php |
+| **[#3]** | **轉帳記錄** | `[#3]_transfer-entry/` | ✅ | ✅ | 僅設計階段 Spec 通過，無實作審查 | ✅ **已完成** | |
+| **[#4]** | **登入異常通知** | `[#4]_login-anomaly-notice/` | ✅ | ✅ | REVIEW.md | ⏳ **部分實作** | 判定用 IP+User-Agent，與 Design（僅 IP）不一致，待開發者決定；is_first_seen 已由 [#35] 修正 |
+| **[#5]** | **預算警示** | `[#5]_budget-alerts/` | ✅ | ✅ | Design §6 | ✅ **已完成** | |
+| **[#6]** | **資安修復** | `[#6]_security-fix/` | ✅ | ✅ | SECURITY_REVIEW*.md | ✅ **已完成** | FIND-010~019 |
+| **[#7]** | **匯入 CSV 明細** | `[#7]_csv-import/` | ✅ | ✅ | REVIEW_REPORT_RECHECK.md | ✅ **已完成** | 9 欄匯出格式往返已於 [#34] 修正 |
+| **[#8]** | **PDF 匯出月結單** | `[#8]_pdf-export/` | ✅ | ✅ | 有 | ⏳ **部分實作** | 已改為 HTML 瀏覽器列印（不產生 PDF 檔）；audit 代碼為 statement_print_view，planning 要求 pdf_export；planning 未同步範圍調整 |
+| **[#9]** | **Excel 匯出** | `[#9]_excel-export/` | ✅ | ✅ | review-report.md | ✅ **已完成** | 以 CSV（UTF-8 BOM、公式注入防護）實作 |
+| **[#10]** | **年/季報表** | `[#10]_yearly-quarterly-report/` | ✅ | ✅ | FINAL_REVIEW_REPORT.md | ⏳ **部分實作** | 類別佔比查詢缺 try/catch（yearly_report.php、quarterly_report.php），查詢失敗會中斷頁面 |
+| **[#11]** | **跨帳本彙總** | `[#11]_cross-ledger-summary/` | ✅ | ✅ | Design 內審查 | ✅ **已完成** | dashboard.php |
+| **[#12]** | **收據上傳/OCR** | `[#12]_receipt-upload/` | ✅ | ✅ | REVIEW_REPORT_RECHECK.md | ✅ **已完成** | 無專用自動化測試 |
+| **[#13]** | **帳本統計圖表** | `[#13]_ledger-statistics/` | ✅ | ✅ | 僅設計階段 | ⏳ **部分實作** | 列印時仍顯示重複記錄卡、未配對轉帳、預算橫幅、留言按鈕 |
+| **[#14]** | **AI 文字記帳** | `[#14]_ai-text-entry/` | ✅ | ✅ | 僅設計階段 | ✅ **已完成** | 語音輸入已移除，改為純文字 |
+| **[#15]** | **快速輸入輔助** | `[#15]_quick-entry-assist/` | ✅ | ✅ | 僅規劃階段 | ⏳ **部分實作** | admin/ 頁面缺字級切換按鈕 |
+| **[#16]** | **全文搜尋** | `[#16]_full-text-search/` | ✅ | ✅ | 有 | ✅ **已完成** | search.php |
+| **[#17]** | **行事曆視圖** | `[#17]_calendar-view/` | ✅ | ✅ | 設計／實作三階段通過 | ✅ **已完成** | calendar.php |
+| **[#18]** | **比較報表** | `[#18]_comparison-report/` | ✅ | ✅ | 設計／實作審查（Design 內） | ✅ **已完成** | comparison_report.php；差額已於 [#34] 修正 |
+| **[#19]** | **分類預算** | `[#19]_category-budget/` | ✅ | ✅ | 設計／實作審查（Design 內） | ✅ **已完成** | category_budget.php |
+| **[#20]** | **記帳確認回饋** | `[#20]_entry-acknowledgement/` | ✅ | ✅ | 設計／實作三階段通過 | ✅ **已完成** | entry_ack.php |
+| **[#21]** | **家庭備忘錄** | `[#21]_family-notes/` | ✅ | ✅ | 設計／實作審查通過 | ✅ **已完成** | entry_comment.php |
+| **[#22]** | **轉帳對帳** | `[#22]_transfer-reconciliation/` | ✅ | ✅ | 無正式審查紀錄 | ✅ **已完成** | transfer_pair.php |
+| **[#23]** | **匯出更多格式** | `[#23]_export-more-formats/` | ✅ | ✅ | 有 | ⏳ **部分實作** | 單筆傳票為 HTML 列印，非 PDF；CSV 欄位已由 [#24] 擴充 |
+| **[#24]** | **多幣別** | `[#24]_multi-currency/` | ✅ | ✅ | 設計／實作審查（Design 內） | ✅ **已完成** | multi_currency.php 經 [#28] 改為轉址 |
+| **[#25]** | **帳本側欄類別預算連結** | `[#25]_ledger-sidebar-link/` | ✅ | ✅ | 無 Review.md | ✅ **已完成** | |
+| **[#26]** | **類別預算唯一索引** | `[#26]_category-budget-unique-index/` | ✅ | ✅ | security-review.md | ✅ **已完成** | |
+| **[#27]** | **類別預算開放 member／viewer 檢視** | `[#27]_member-viewer-category-budget-view/` | ✅ | ✅ | 無 Review.md | ✅ **已完成** | |
+| **[#28]** | **合併新增記錄頁** | `[#28]_merge-entry-pages/` | ✅ | ✅ | Spec_Review_v0.3_Report.md | ✅ **已完成** | multi_currency.php 保留為 302 轉址 |
+| **[#29]** | **重複記錄不支援多幣別** | `[#29]_recurring-no-multi-currency/` | ✅ | ✅ | 無 Review.md | ⏳ **部分實作** | 程式已符合；[#24] Design 非本期範圍未補此限制 |
+| **[#30]** | **互動功能回歸** | `[#30]_interactive-regressions/` | ✅ | ✅ | 無 Review.md | ✅ **已完成** | |
+| **[#31]** | **缺少 SQLite 驅動診斷** | `[#31]_missing-sqlite-driver/` | ✅ | ✅ | Review.md 三階段通過 | ✅ **已完成** | |
+| **[#32]** | **帳本預算提醒** | `[#32]_ledger-budget-notices/` | ✅ | ✅ | Review.md 三階段通過 | ✅ **已完成** | |
+| **[#33]** | **單日篩選不改本月預算** | `[#33]_monthly-budget-date-filter/` | ✅ | ✅ | Review.md 三階段通過 | ✅ **已完成** | |
 | **[#34]** | **全專案審查** | `[#34]_full-project-review/` | ✅ | ✅ | 設計階段：事後補記（未於實作前審查）<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | `7cdcfb1`、`7d48cf0`；Hermes 獨立唯讀審查 |
+| **[#35]** | **登入來源 is_first_seen 修正** | （無資料夾，記錄於 [#4] Design.md） | ❌ | ❌ | 無 | ✅ **已完成** | `9f6bbd8` |
 
 ---
 
@@ -59,27 +69,16 @@
 
 ## 實作完成度分組
 
-### ✅ 已完成（7 項）
-- [#1] 重複記錄/固定開銷
+### ✅ 已完成（27 項）
 - [#2] 類別管理
 - [#3] 轉帳記錄
-- [#4] 登入異常通知
 - [#5] 預算警示
 - [#6] 資安修復
-- [#23] 匯出更多格式
-
-### ⏳ 部分實作 / 審查中（7 項）
 - [#7] 匯入 CSV 明細
-- [#8] PDF 匯出月結單
 - [#9] Excel 匯出
-- [#10] 年/季報表
 - [#11] 跨帳本彙總
 - [#12] 收據上傳/OCR
-- [#13] 帳本統計圖表
-
-### ⏳ 僅規劃/設計階段（10 項）
-- [#14] AI 語音記帳
-- [#15] 快速輸入輔助
+- [#14] AI 文字記帳
 - [#16] 全文搜尋
 - [#17] 行事曆視圖
 - [#18] 比較報表
@@ -88,6 +87,26 @@
 - [#21] 家庭備忘錄
 - [#22] 轉帳對帳
 - [#24] 多幣別
+- [#25] 帳本側欄類別預算連結
+- [#26] 類別預算唯一索引
+- [#27] 類別預算開放 member／viewer 檢視
+- [#28] 合併新增記錄頁
+- [#30] 互動功能回歸
+- [#31] 缺少 SQLite 驅動診斷
+- [#32] 帳本預算提醒
+- [#33] 單日篩選不改本月預算
+- [#34] 全專案審查
+- [#35] 登入來源 is_first_seen 修正
+
+### ⏳ 部分實作（8 項）
+- [#1] 重複記錄/固定開銷
+- [#4] 登入異常通知
+- [#8] PDF 匯出月結單
+- [#10] 年/季報表
+- [#13] 帳本統計圖表
+- [#15] 快速輸入輔助
+- [#23] 匯出更多格式
+- [#29] 重複記錄不支援多幣別
 
 ---
 

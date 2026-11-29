@@ -210,6 +210,7 @@ $users = $pdo->query('SELECT id, username, role, created_at FROM users ORDER BY 
             </nav>
             <div class="side-foot">
                 <div class="who"><b><?php echo h($user['username']); ?></b><span class="role-chip"><?php echo h($user['role']); ?></span></div>
+                <button type="button" class="font-size-toggle" id="fontSizeToggle" title="切換大字模式">大字 A</button>
                 <a class="logout" href="../logout.php">登出</a>
             </div>
         </aside>

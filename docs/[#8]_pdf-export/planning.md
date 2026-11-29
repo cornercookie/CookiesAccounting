@@ -66,7 +66,9 @@
 
 ## Acceptance Criteria
 
-1. 存在匯出 PDF 月結單功能（新增 `export_pdf.php` 頁面）
+**2026-11-29 [#36] 範圍調整（開發者核准）：接受 HTML 列印（瀏覽器可另存 PDF），不產生伺服器 PDF 檔；PDF 產生失敗提示不適用。**
+
+1. ~~存在匯出 PDF 月結單功能（新增 `export_pdf.php` 頁面）~~ 提供 HTML 列印月結單並沿用 `export_pdf.php`。
 2. 帳本詳情頁提供「列印月結單」操作按鈕
 3. 列印頁具備嚴格的帳本權限驗證（透過 `ledger_access` 做 IDOR 防護）
 4. 列印頁包含：帳本名稱、查詢期間、收入、支出、轉帳、結餘總額，以及詳細記錄列表
@@ -76,8 +78,8 @@
 9. 查詢失敗時不中斷頁面渲染，錯誤寫入 `error.log`
 10. 與現有功能並存，不破壞既有 `ledger.php`、`export_csv.php` 等功能
 11. 年份/日期參數不合法時顯示友善錯誤訊息
-12. PDF 生成失敗時顯示友善錯誤訊息，不中斷頁面
-13. 匯出成功後記錄 audit_log（動作代碼 `pdf_export`，detail 帶入 ledger_id、start_date、end_date）
+12. ~~PDF 生成失敗時顯示友善錯誤訊息，不中斷頁面~~ PDF 產生失敗提示不適用。
+13. ~~匯出成功後記錄 audit_log（動作代碼 `pdf_export`，detail 帶入 ledger_id、start_date、end_date）~~ HTML 列印檢視成功後寫入稽核紀錄，動作代碼 `statement_print_view`，detail 為含 `ledger_id`、`start_date`、`end_date` 的 JSON。
 
 ## Additional context
 

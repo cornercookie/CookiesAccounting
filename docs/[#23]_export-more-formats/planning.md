@@ -69,10 +69,12 @@ flowchart TD
 
 ## 業務驗收條件
 
+- 2026-11-29 [#36] 範圍調整（開發者核准）：單筆傳票接受 HTML 列印（瀏覽器可另存 PDF），PDF 產生失敗提示不適用。
 - export_csv.php 支援 ?format=json 分支，回傳 application/json，資料為該帳本所有未刪除記錄的陣列。
 - CSV 匯出預設加入 UTF-8 BOM（\xEF\xBB\xBF）。
 - CSV 欄位名稱使用中文，欄位順序：日期、類型、金額 (元)、分類、記錄者、備註。
-- export_pdf.php 支援 ?entry=X 單筆傳票列印模式，輸出單頁 PDF，包含傳票編號、日期、類型、金額 (元)、分類、記錄者、備註欄位，所有文字經 h() 轉義。
+- ~~export_pdf.php 支援 ?entry=X 單筆傳票列印模式，輸出單頁 PDF，包含傳票編號、日期、類型、金額 (元)、分類、記錄者、備註欄位，所有文字經 h() 轉義。~~
+- export_pdf.php 支援 ?entry=X 單筆傳票 HTML 列印模式，瀏覽器可另存 PDF，包含傳票編號、日期、類型、金額 (元)、分類、記錄者、備註欄位，所有文字經 h() 轉義；HTML 列印檢視成功後寫入稽核紀錄，動作代碼 `voucher_print_view`，detail 為含 `ledger_id`、`entry_id` 的 JSON。
 - JSON 匯出設定 Content-Type: application/json; charset=utf-8。
 - 金額匯出時以金額分轉元格式化函數 formatCents() 轉換為元，保留兩位小數。
 - 除 PDF 二進位檔案外，所有文字輸出經輸出轉義函數（h()）轉義；PDF 文字層內容同樣經 h() 轉義。

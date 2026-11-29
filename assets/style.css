@@ -279,7 +279,10 @@ td.amt-neutral { color: var(--ink); font-weight: 700; }
 
 /* 年度／季度報表列印樣式，參照 ledger.php */
 @media print {
-    .side, .nav, .ctr-actions, .quick, .font-size-toggle, .filters {
+    .side, .nav, .ctr-actions, .quick, .font-size-toggle, .filters,
+    .recurring-card, details.unpaired-transfers, .budget-banner, .comment-toggle,
+    .comment-row, .comment-section, .comment-form,
+    .table-wrap form[action="./entry_ack.php"] {
         display: none !important;
     }
     .main { margin: 0; padding: 0; }

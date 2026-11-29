@@ -39,6 +39,7 @@ if ((int) ($ledger['archived'] ?? 0) === 1) {
     redirect('./ledgers.php?error=1&msg=' . urlencode('此帳本已封存，無法檢視或新增記錄。'));
 }
 $accessRole = $ledger['role'];
+$canSiteAdminManage = ($user['role'] === 'admin' && $accessRole !== 'viewer');
 
 // 每月預算設定（SEC-04）：僅帳本 Owner（ledger_access.role='owner'）可修改。
 // 站台管理員（users.role='admin'）不在本帳本成員名單時同樣被拒（無 ledger_access 列即查無此帳）。
@@ -75,7 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
     if (!checkCsrf(is_string($_POST['csrf_token'] ?? '') ? $_POST['csrf_token'] : '')) {
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('安全驗證失敗，請重新操作。'));
     }
-    if ($accessRole !== 'owner' && $accessRole !== 'admin') {
+    if ($accessRole !== 'owner' && !$canSiteAdminManage) {
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('僅帳本擁有者或管理員可建立重複記錄。'));
     }
     $name      = inputString($_POST, 'name');
@@ -144,7 +145,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('找不到該重複記錄。'));
     }
     $isOwner = ((int) $ownRow['user_id'] === $userId);
-    if (!$isOwner && $accessRole !== 'owner' && $accessRole !== 'admin') {
+    if (!$isOwner && $accessRole !== 'owner' && !$canSiteAdminManage) {
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('僅建立者或帳本擁有者可編輯重複記錄。'));
     }
 
@@ -212,7 +213,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('找不到該重複記錄。'));
     }
     $isOwner = ((int) $ownRow['user_id'] === $userId);
-    if (!$isOwner && $accessRole !== 'owner' && $accessRole !== 'admin') {
+    if (!$isOwner && $accessRole !== 'owner' && !$canSiteAdminManage) {
         redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1&msg=' . urlencode('僅建立者或帳本擁有者可停用重複記錄。'));
     }
 
@@ -422,7 +423,7 @@ if ($budgetCents > 0) {
 
 // 重複記錄列表：查詢本帳本啟用中的重複記錄（Feature 11）
 $recurringList = [];
-if ($accessRole === 'owner' || $accessRole === 'admin' || $accessRole === 'member' || $accessRole === 'viewer') {
+if ($accessRole === 'owner' || $accessRole === 'member' || $accessRole === 'viewer') {
     $recStmt = $pdo->prepare('
         SELECT re.id, re.user_id, re.name, re.amount_cents, re.type, re.category, re.start_date, re.next_due_date, re.is_active, re.created_at, u.username AS creator
         FROM recurring_entries re
@@ -592,7 +593,10 @@ if (!empty($_SESSION['voice_played'])) {
     <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
     <style>
         @media print {
-            .side, .nav, .ctr-actions, .quick, .budget-form, .filters, .pager, .font-size-toggle {
+            .side, .nav, .ctr-actions, .quick, .budget-form, .filters, .pager, .font-size-toggle,
+            .recurring-card, details.unpaired-transfers, .budget-banner, .comment-toggle,
+            .comment-row, .comment-section, .comment-form,
+            .table-wrap form[action="./entry_ack.php"] {
                 display: none !important;
             }
             .main { margin: 0; padding: 0; }
@@ -767,7 +771,7 @@ if (!empty($_SESSION['voice_played'])) {
                 <?php endif; ?>
 
                 <!-- 重複記錄：固定每月開銷（Feature 11） -->
-                <?php if ($accessRole === 'owner' || $accessRole === 'admin'): ?>
+                <?php if ($accessRole === 'owner' || $canSiteAdminManage): ?>
                 <div class="recurring-card">
                     <h3>建立重複記錄</h3>
                     <form method="POST" action="./ledger.php?ledger_id=<?php echo h((string) $ledgerId); ?>" class="form" enctype="multipart/form-data">
@@ -831,7 +835,7 @@ if (!empty($_SESSION['voice_played'])) {
                                 <td class="num mono"><?php echo h($rec['next_due_date']); ?></td>
                                 <td class="ctr">
                                     <?php $isRecurringOwner = ((int) $rec['user_id'] === $userId); ?>
-                                    <?php if ($isRecurringOwner || $accessRole === 'owner' || $accessRole === 'admin'): ?>
+                                    <?php if ($isRecurringOwner || $accessRole === 'owner' || $canSiteAdminManage): ?>
                                     <div class="ctr-actions">
                                         <button type="button" class="btn secondary sm" data-recurring-id="<?php echo (int) $rec['id']; ?>" data-name="<?php echo h($rec['name']); ?>" data-amount-cents="<?php echo h((string) $rec['amount_cents']); ?>" data-type="<?php echo h($rec['type']); ?>" data-category="<?php echo h($rec['category']); ?>" data-start-date="<?php echo h($rec['start_date']); ?>" data-next-due-date="<?php echo h($rec['next_due_date']); ?>">編輯</button>
                                         <form method="POST" action="./ledger.php?ledger_id=<?php echo h((string) $ledgerId); ?>" data-confirm="確定要停用這個重複記錄嗎？" style="display:inline;">

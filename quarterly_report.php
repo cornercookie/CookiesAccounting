@@ -94,6 +94,7 @@ $yearOptions = range($currentYear - 2, $currentYear + 2);
 
 $monthlyStats = [];
 $categoryStats = [];
+$categoryError = false;
 $totalIncomeCents  = 0;
 $totalExpenseCents = 0;
 $totalTransferCents = 0;
@@ -121,32 +122,38 @@ if ($queryError !== '') {
     $totalBalanceCents = $totalIncomeCents - $totalExpenseCents;
 
     // 支出類別佔比（[#10]）：同區間非刪除支出，依類別群組，佔比採整數除法
-    $categoryStmt = $pdo->prepare('
-        SELECT e.category, SUM(e.amount_cents) AS expense_cents
-        FROM entries e
-        INNER JOIN ledger_access la ON la.ledger_id = e.ledger_id AND la.user_id = :user_id
-        WHERE e.ledger_id = :ledger_id
-          AND e.deleted = 0
-          AND e.type = :type
-          AND e.entry_date BETWEEN :startDate AND :endDate
-        GROUP BY e.category
-        ORDER BY expense_cents DESC, e.category ASC
-    ');
-    $categoryStmt->execute([
-        ':user_id'   => $userId,
-        ':ledger_id' => $ledgerId,
-        ':type'      => 'expense',
-        ':startDate' => $startDate,
-        ':endDate'   => $endDate,
-    ]);
-    $categoryStats = [];
-    foreach ($categoryStmt->fetchAll() as $row) {
-        $cents = (int) $row['expense_cents'];
-        $categoryStats[] = [
-            'category' => $row['category'],
-            'expense'  => $cents,
-            'percent'  => $totalExpenseCents > 0 ? intdiv($cents * 100, $totalExpenseCents) : 0,
-        ];
+    try {
+        $categoryStmt = $pdo->prepare('
+            SELECT e.category, SUM(e.amount_cents) AS expense_cents
+            FROM entries e
+            INNER JOIN ledger_access la ON la.ledger_id = e.ledger_id AND la.user_id = :user_id
+            WHERE e.ledger_id = :ledger_id
+              AND e.deleted = 0
+              AND e.type = :type
+              AND e.entry_date BETWEEN :startDate AND :endDate
+            GROUP BY e.category
+            ORDER BY expense_cents DESC, e.category ASC
+        ');
+        $categoryStmt->execute([
+            ':user_id'   => $userId,
+            ':ledger_id' => $ledgerId,
+            ':type'      => 'expense',
+            ':startDate' => $startDate,
+            ':endDate'   => $endDate,
+        ]);
+        $categoryStats = [];
+        foreach ($categoryStmt->fetchAll() as $row) {
+            $cents = (int) $row['expense_cents'];
+            $categoryStats[] = [
+                'category' => $row['category'],
+                'expense'  => $cents,
+                'percent'  => $totalExpenseCents > 0 ? intdiv($cents * 100, $totalExpenseCents) : 0,
+            ];
+        }
+    } catch (PDOException $e) {
+        logError('quarterly_category_stats failed: ' . $e->getMessage());
+        $categoryStats = [];
+        $categoryError = true;
     }
 }
 ?>
@@ -305,7 +312,9 @@ if ($queryError !== '') {
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php if (empty($categoryStats)): ?>
+                                <?php if ($categoryError): ?>
+                                    <tr><td colspan="3">類別佔比暫時無法載入。</td></tr>
+                                <?php elseif (empty($categoryStats)): ?>
                                     <tr>
                                         <td colspan="3">尚無支出紀錄。</td>
                                     </tr>

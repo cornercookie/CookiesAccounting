@@ -14,7 +14,7 @@
 
 - Planning 檔案：`docs/login-anomaly-notice/planning.md`
 - 對應 Feature：14（登入異常通知）
-- 需求摘要：新增 `login_sessions` 資料表記錄每次成功登入的 IP 與 User-Agent；下次登入時比對歷史紀錄，若 IP 或 User-Agent 任一為新來源，於儀表板顯示提醒；90 天資料保留，登入時自動清理過期紀錄。
+- 需求摘要：新增 `login_sessions` 資料表記錄每次成功登入的 IP 與 User-Agent；下次登入時比對歷史紀錄，同一使用者從未見過的 IP＋User-Agent 配對才是新來源，於儀表板顯示提醒；90 天資料保留，登入時自動清理過期紀錄。
 
 ## 設計概述
 
@@ -23,7 +23,7 @@
 1. **資料庫變更**（`db.php`）：新增 `login_sessions` 表（含 `CHECK` 約束），沿用現有 `PRAGMA table_info` + `ALTER TABLE` 舊資料庫遷移範式。
 2. **登入來源記錄**（`login.php`）：`password_verify` 成功後，寫入 `login_sessions`（ip、user_agent、login_at、is_first_seen），記錄失敗不阻擋登入，改寫 `error.log`。
 3. **90 天資料保留**（`login.php`）：登入成功後、寫入 `login_sessions` 之前，單獨執行 `DELETE FROM login_sessions WHERE login_at < :cutoff`（cutoff = 90 天前，Asia/Taipei），不放入 `getPdo()`。
-4. **異常判定與提醒**（`login.php`、`dashboard.php`）：以 IP 為主要判定依據。IP 為空字串時不視為異常，不寫入紀錄也不顯示提醒。若目前 IP 與該使用者歷史 `login_sessions` 的 ip 不同，視為「新登入來源」，於 session 設定 `show_login_notice=1` 並存入新來源資訊（ip、login_at）；`dashboard.php` 檢查 session 並顯示提醒，顯示後清除標記。User-Agent 寫入 `login_sessions` 僅供參考，不參與異常判定。
+4. **異常判定與提醒**（`login.php`、`dashboard.php`）：以同一使用者從未見過的 IP＋User-Agent 配對判定新來源。IP 或 User-Agent 為空字串時不視為異常，不寫入紀錄也不顯示提醒。若目前配對不存在於該使用者歷史 `login_sessions`，視為「新登入來源」，於 session 設定 `show_login_notice=1` 並存入新來源資訊（ip、login_at）；`dashboard.php` 檢查 session 並顯示提醒，顯示後清除標記。同 IP 不同 User-Agent 也是新配對，應觸發提醒；家庭共用同一公網 IP 時，只看 IP 無法辨識新裝置。
 5. **audit_log 與 login_sessions 分工**：audit_log 記錄登入動作（action = 'login'，detail 為空），login_sessions 記錄登入來源，兩表分離存放。
 
 ## 設計圖表（Mermaid）
@@ -42,24 +42,16 @@ sequenceDiagram
     login.php->>login.php: password_verify 驗證
     login.php->>db.php: 寫入 audit_log (action='login')
     login.php->>login.php: 登入成功前，執行 90 天清理 DELETE
-    login.php->>login_sessions: 查詢該使用者歷史 ip
-    alt 目前 IP 與歷史 ip 不同（新來源）
+    login.php->>login_sessions: 查詢該使用者歷史 IP＋User-Agent 配對
+    alt 目前 IP＋User-Agent 配對從未見過（新來源；同 IP 不同 User-Agent 亦成立）
         login.php->>login.php: 設定 session show_login_notice=1
         login.php->>login.php: 存入新來源資訊 (ip, login_at)
         login.php->>login_sessions: INSERT (ip, user_agent, login_at, is_first_seen=1)
         login.php->>dashboard.php: 導回，攜帶 session 標記
         dashboard.php->>dashboard.php: 檢查 session，顯示提醒
         dashboard.php->>dashboard.php: 清除 session 標記
-    else IP 已使用過
+    else 相同 IP＋User-Agent 配對已使用過
         login.php->>login_sessions: INSERT (ip, user_agent, login_at, is_first_seen=0)
-        login.php->>dashboard.php: 導回，不顯示提醒
-    end
-        login.php->>login.php: 設定 session show_login_notice=1
-        login.php->>login.php: 存入新來源資訊 (ip, login_at)
-        login.php->>dashboard.php: 導回，攜帶 session 標記
-        dashboard.php->>dashboard.php: 檢查 session，顯示提醒
-        dashboard.php->>dashboard.php: 清除 session 標記
-    else IP 已使用過
         login.php->>dashboard.php: 導回，不顯示提醒
     end
 ```
@@ -71,8 +63,8 @@ flowchart TD
     A[使用者登入成功] --> B[password_verify 驗證通過]
     B --> C[執行 DELETE FROM login_sessions WHERE login_at < 90天前]
     C --> D[寫入 login_sessions 新紀錄]
-    D --> E[比對歷史 ip 與 user_agent]
-    E --> F[是否為新來源？]
+    D --> E[比對歷史 IP＋User-Agent 配對]
+    E --> F[是否為新配對？]
     F -->|是| G[設定 session show_login_notice=1]
     F -->|否| H[不顯示提醒]
     G --> I[導回 dashboard.php]
@@ -85,7 +77,7 @@ flowchart TD
 | 檔案 | 修改內容 |
 | --- | --- |
 | `db.php` | 在 `ensureSchema()` 中，將 `login_sessions` 建表 SQL 與兩個 `CREATE INDEX` 作為一個完整的 `$pdo->exec` 塊，插在 `CREATE TABLE IF NOT EXISTS audit_log` 建表語句結束（第 120 行附近）與第二個 `CREATE INDEX` exec 塊開始（第 122 行附近）之間，不與既有索引混在一起。 |
-| `login.php` | `password_verify` 成功後、`logAudit('login', ...)` 之後、`redirect('./dashboard.php')` 之前插入：(1) 執行 90 天清理 `DELETE FROM login_sessions WHERE login_at < :cutoff`；(2) 寫入 `login_sessions`（ip、user_agent 寫入前以 `mb_substr($ua, 0, 255)` 截斷、login_at、is_first_seen=1；User-Agent 僅供參考，不參與判定）；(3) 比對歷史 ip，若目前 IP 與歷史不同，設定 `$_SESSION['show_login_notice']=1` 並存入新來源資訊（ip、login_at）；(4) 記錄失敗以 `logError()` 寫入 `error.log`，不阻擋登入。 |
+| `login.php` | `password_verify` 成功後、`logAudit('login', ...)` 之後、`redirect('./dashboard.php')` 之前插入：(1) 執行 90 天清理 `DELETE FROM login_sessions WHERE login_at < :cutoff`；(2) 以 IP＋User-Agent 配對比對該使用者歷史來源，寫入 `login_sessions`（ip、user_agent 寫入前以 `mb_substr($ua, 0, 255)` 截斷、login_at、依配對是否首次出現設定 is_first_seen）；(3) 若目前 IP＋User-Agent 配對從未見過，設定 `$_SESSION['show_login_notice']=1` 並存入新來源資訊（ip、login_at）；相同配對再次登入不提醒，同 IP 不同 User-Agent 應提醒；(4) 記錄失敗以 `logError()` 寫入 `error.log`，不阻擋登入。 |
 | `dashboard.php` | 在 `.page-head` 內、h1 標題下方、`<a class="btn primary">` 之前檢查 `$_SESSION['show_login_notice']`，若為 1 則以 `h()` 轉義後顯示提醒訊息（IP 與登入時間），顯示後 `unset` 該標記。 |
 | `assets/style.css` | 不新增樣式，複用既有 `.alert` 樣式顯示提醒。 |
 
@@ -118,7 +110,7 @@ CREATE INDEX IF NOT EXISTS idx_login_sessions_login_at ON login_sessions(login_a
 ### 登入異常提醒橫幅
 
 - 於 `dashboard.php` 頁面頂部顯示，複用既有 `.alert` 樣式（`.alert.warn` 或 `.alert.info`）。
-- 提醒內容：`偵測到新登入來源：IP {ip}，時間 {login_at}，若非本人操作請立即變更密碼。` 顯示時 IP 與登入時間必須經 `h()` 轉義後輸出，符合專案「所有輸出經 h() 轉義」硬性約束。User-Agent 僅供參考，不顯示於提醒訊息中。
+- 提醒內容：`偵測到新登入來源：IP {ip}，時間 {login_at}，若非本人操作請立即變更密碼。` 顯示時 IP 與登入時間必須經 `h()` 轉義後輸出，符合專案「所有輸出經 h() 轉義」硬性約束。User-Agent 不顯示於提醒訊息中，但與 IP 一起參與新來源配對判定。
 - 僅本次 session 顯示一次，顯示後清除 `$_SESSION['show_login_notice']` 標記。
 - 不同裝置／瀏覽器各自顯示一次（session 隔離）。
 
@@ -132,8 +124,8 @@ CREATE INDEX IF NOT EXISTS idx_login_sessions_login_at ON login_sessions(login_a
 | 驗收項 | 預期行為 | 驗證方法 |
 | --- | --- | --- |
 | 登入來源記錄 | 成功登入後，系統記錄使用者 IP 與 User-Agent 至 `login_sessions` | 檢查 `login_sessions` 表是否有對應記錄 |
-| 新來源提醒 | 從新 IP 登入時，儀表板顯示登入來源提醒（以 IP 為主要判定，User-Agent 變更不觸發） | 從不同 IP 登入，確認 dashboard.php 顯示提醒；同一 IP 不同裝置登入，確認不顯示提醒 |
-| 已使用來源不提醒 | 從已使用過的 IP 登入時，不顯示提醒 | 重複從同一 IP 登入，確認無提醒 |
+| 新來源提醒 | 同一使用者從未見過的 IP＋User-Agent 配對登入時，儀表板顯示登入來源提醒；同 IP 不同 User-Agent 也觸發提醒 | 從不同配對登入，確認 dashboard.php 顯示提醒；同 IP 更換 User-Agent，確認仍顯示提醒 |
+| 已使用來源不提醒 | 相同 IP＋User-Agent 配對再次登入時，不顯示提醒 | 重複從同一配對登入，確認無提醒 |
 | 提醒內容 | 包含 IP 位址與登入時間，繁體中文，且 IP 與登入時間經 `h()` 轉義後輸出 | 確認提醒訊息格式；確認頁面原始碼中 IP 與時間經 `h()` 轉義 |
 | 記錄失敗不阻擋登入 | 資料庫寫入失敗時，使用者仍可正常登入，錯誤寫入 error.log | 故意觸發資料庫錯誤，確認登入流程不受影響 |
 | 權限隔離 | 僅登入者本人可看到自身的登入來源提醒 | 以不同使用者登入，確認不會看到他人提醒 |

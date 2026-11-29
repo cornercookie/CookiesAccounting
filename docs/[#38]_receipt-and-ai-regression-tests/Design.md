@@ -6,6 +6,7 @@
 | v0.2 | 設計審查通過 | 2026-11-29 | Hermes（Claude，唯讀審查）完成 Spec、Code、Security 三階段設計審查，皆通過；補充 PHP 上傳上限對 R3 的環境限制 |
 | v0.3 | 實作完成，待實作審查 | 2026-11-29 | 新增兩個指定測試檔；收據 5 個測試全通過，AI 執行 2 個測試並略過 P8，無產品缺陷或預期失敗案例 |
 | v1.0 | 實作審查通過 | 2026-11-29 | Hermes（Claude，唯讀審查）完成 Spec、Code、Security 三階段實作審查，皆通過；補記突變測試、全量 Python 測試與未驗證限制 |
+| v1.1 | 部署文件補充 | 2026-11-29 | README.md 與 docs/FINAL_NOTES.md 補上 fileinfo 與 upload_max_filesize≥5M／post_max_size≥8M 部署前提（依 Reviewer 驗收發現） |
 
 ## 範圍與資料流
 

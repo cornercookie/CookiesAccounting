@@ -19,7 +19,7 @@
 1. **ZIP 打包上傳**：將專案資料夾全部檔案壓縮成 ZIP（**不包含含真實密碼的 `.env`**；僅帶上 `.env.example`，部署後再於主機上建立 `.env`）。
 2. **上傳並解壓**：在 cPanel → 檔案管理員中，進入 `public_html/`，上傳 ZIP 到 `public_html/CookiesAccounting/` 並解壓。
 3. **PHP 版本**：cPanel → MultiPHP 管理員（或「選擇 PHP 版本」），選擇 **PHP 8.1+**。
-4. **擴充功能**：確認已啟用 **pdo_sqlite** 擴充；缺失時登入頁回 503 並提示啟用。請保留 `display_errors` 關閉。
+4. **擴充功能**：確認已啟用 **pdo_sqlite** 擴充；缺失時登入頁回 503 並提示啟用。請保留 `display_errors` 關閉。另需啟用 **fileinfo**（收據 MIME 驗證），並於 cPanel → 「選擇 PHP 版本」→ 選項（或 MultiPHP INI 編輯器）將 `upload_max_filesize` 設為至少 **5M**、`post_max_size` 至少 **8M**；PHP 預設 `2M` 時，2–5MB 的合法收據會顯示上傳失敗。不要在專案 `.htaccess` 寫 PHP 指令（見 [#12] Design.md）。
 5. **寫入權限**：將 `private_data/` 設為網頁伺服器可寫入（建議 `0770` 或 `0775`），以便 SQLite 寫入 `.db`、`.db-wal`、`.db-shm`；`private_data/.htaccess` 已阻擋瀏覽器直接存取該目錄。
 6. **建立 `.env`**：複製 `.env.example` 為 `.env`，並將 `ADMIN_PASSWORD` 設為強密碼（必要時也可調整 `ADMIN_USERNAME`）。
 7. **驗證防護**：以瀏覽器直接訪問 `https://你的網域/CookiesAccounting/.env` 與 `https://你的網域/CookiesAccounting/private_data/`，應分別回傳 **403**。

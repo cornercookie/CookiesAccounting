@@ -2,7 +2,7 @@
 
 | 版本 | 狀態 |
 | --- | --- |
-| v1.0 | OpenCode 已修正；設計、實作審查與隔離回歸通過 |
+| v1.0 | OpenCode 已修正；Design.md 為實作後補記，實作審查與隔離回歸通過 |
 
 ## 範圍與資料流
 
@@ -32,7 +32,7 @@ flowchart LR
 | 6. 類別預算與帳本頁 | `category_budget.php` 改為可自由輸入類別；`functions.php` 新增 `ledgerBudgetCategories()` 提供建議清單。帳本頁顯示轉帳合計及帶 `ledger_id` 的行事曆連結。 |
 | 7. 效能 | `db.php` 以 `PRAGMA user_version` 讓同一結構版本只升級一次，新增 `idx_entries_ledger_deleted_date`、`idx_entries_recurring_source_date` 兩個複合索引；儀表板重複記錄提醒由 N+1 改為單一 GROUP BY 查詢。 |
 | 8. 登出 | `logout.php` 的 GET 只顯示確認頁，不終止 Session；只有 POST 且通過 CSRF 驗證才登出。 |
-| 9. 提示簽章 | `redirect()` 對 `msg` 自動附加 `msg_sig`，以 Session CSRF token 為金鑰計算 HMAC-SHA256；`signedNotice()` 以恆時比較驗證後才回傳文字，15 個讀取點改用它，輸出仍經 `h()` 轉義。 |
+| 9. 提示簽章 | `redirect()` 對 `msg` 自動附加 `msg_sig`，以 Session CSRF token 為金鑰計算 HMAC-SHA256；`signedNotice()` 以恆時比較驗證後才回傳文字，14 個讀取點（14 個頁面）改用它，輸出仍經 `h()` 轉義。 |
 | 10. 帳本稽核 | 封存／還原帳本分別補 `logAudit('ledger_archive')`／`logAudit('ledger_restore')`，保留操作者與帳本識別資訊。 |
 | 11. 每月重複記錄 | 開發者核准由 `nextMonthlyDueDate()` 依 `start_date` 日數逐月推進到今日之後，日數超過當月長度時夾到月底（1/31 → 2/28 → 3/31）。`BEGIN IMMEDIATE` 交易內檢查本月來源分錄，已作廢者不計；重複則回滾並提示「本月已產生過此重複記錄。」，否則新增分錄、更新 `next_due_date` 後一起提交。 |
 

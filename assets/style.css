@@ -282,6 +282,7 @@ td.amt-neutral { color: var(--ink); font-weight: 700; }
     .side, .nav, .ctr-actions, .quick, .font-size-toggle, .filters,
     .recurring-card, details.unpaired-transfers, .budget-banner, .comment-toggle,
     .comment-row, .comment-section, .comment-form,
+    .page-actions, .budget-box, .category-stats, .category-budget-status, .print-control,
     .table-wrap form[action="./entry_ack.php"] {
         display: none !important;
     }

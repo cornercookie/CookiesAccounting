@@ -89,6 +89,55 @@ async function main() {
         assert.deepEqual(await run('window.__qa.csp'),[]);
       }
       console.log('Chrome OK: server Taipei quick dates under two browser timezones');
+      await load('/ledger.php?ledger_id=1','.table-wrap .vno');
+      const printLayout=()=>run(`(() => {
+        const visible = el => {
+          const style = getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+        };
+        const count = selector => Array.from(document.querySelectorAll(selector)).filter(visible).length;
+        const mainTable = document.querySelector('.vno')?.closest('.table-wrap');
+        const controls = mainTable ? Array.from(mainTable.querySelectorAll('th.print-control, td.print-control')) : [];
+        const dataCells = mainTable ? Array.from(mainTable.querySelectorAll('tbody td:not(.print-control)')) : [];
+        return {
+          pageActions: count('.page-actions'),
+          blocks: ['.budget-box','.category-stats','.category-budget-status','.recurring-card'].map(count),
+          interactive: count('.sheet a.btn, .sheet button, .sheet select, .sheet input:not([type="hidden"]), .sheet form'),
+          required: ['h1','.sub','.plates'].map(count),
+          mainTable: !!mainTable && visible(mainTable),
+          vouchers: mainTable ? Array.from(mainTable.querySelectorAll('tbody .vno')).filter(visible).length : 0,
+          controls: controls.length,
+          visibleControls: controls.filter(visible).length,
+          visibleDataCells: dataCells.filter(visible).length,
+        };
+      })()`);
+      const screenLayout = await printLayout();
+      assert.equal(screenLayout.pageActions,2);
+      for (const count of screenLayout.blocks) assert.ok(count > 0);
+      assert.ok(screenLayout.interactive > 0);
+      for (const count of screenLayout.required) assert.ok(count > 0);
+      assert.ok(screenLayout.mainTable);
+      assert.ok(screenLayout.vouchers > 0);
+      assert.ok(screenLayout.controls > 0);
+      assert.equal(screenLayout.visibleControls,screenLayout.controls);
+      assert.ok(screenLayout.visibleDataCells > 0);
+      try {
+        await cdp('Emulation.setEmulatedMedia',{media:'print'});
+        const printed = await printLayout();
+        assert.equal(printed.pageActions,0);
+        assert.deepEqual(printed.blocks,[0,0,0,0]);
+        assert.equal(printed.interactive,0);
+        for (const count of printed.required) assert.ok(count > 0);
+        assert.ok(printed.mainTable);
+        assert.ok(printed.vouchers > 0);
+        assert.ok(printed.controls > 0);
+        assert.equal(printed.visibleControls,0);
+        assert.ok(printed.visibleDataCells > 0);
+        console.log('Chrome OK: print media hides controls and preserves ledger data');
+      } finally {
+        await cdp('Emulation.setEmulatedMedia',{media:''});
+        assert.equal((await printLayout()).pageActions,2);
+      }
       await load('/ledger.php?ledger_id=1&ym=2025-02','[data-recurring-id]');
       const monthlyChartBlue = await run(`getComputedStyle(document.querySelector('.category-stats svg rect')).fill`);
       assert.ok(monthlyChartBlue);

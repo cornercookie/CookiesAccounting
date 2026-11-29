@@ -596,6 +596,7 @@ if (!empty($_SESSION['voice_played'])) {
             .side, .nav, .ctr-actions, .quick, .budget-form, .filters, .pager, .font-size-toggle,
             .recurring-card, details.unpaired-transfers, .budget-banner, .comment-toggle,
             .comment-row, .comment-section, .comment-form,
+            .page-actions, .budget-box, .category-stats, .category-budget-status, .print-control,
             .table-wrap form[action="./entry_ack.php"] {
                 display: none !important;
             }
@@ -667,7 +668,7 @@ if (!empty($_SESSION['voice_played'])) {
                         <h1><?php echo h($ledger['name']); ?></h1>
                         <p class="sub">您的身份：<span class="role-tag <?php echo h($accessRole); ?>"><?php echo h($accessRole); ?></span>　·　檢視：<strong><?php echo h($ymLabel); ?></strong>　·　<a href="./ledgers.php">← 返回帳本列表</a></p>
                     </div>
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    <div class="page-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                         <a href="./export_csv.php?ledger_id=<?php echo h((string) $ledgerId); ?>&format=csv&ym=<?php echo h($ym); ?>" class="btn">📥 匯出明細 CSV</a>
                         <a href="./export_csv.php?ledger_id=<?php echo h((string) $ledgerId); ?>&format=json&ym=<?php echo h($ym); ?>" class="btn">📋 匯出 JSON</a>
                         <?php if ($canWrite): ?>
@@ -683,7 +684,7 @@ if (!empty($_SESSION['voice_played'])) {
                     </div>
                     
                     <!-- 匯出年月選擇器 -->
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center;">
+                    <div class="page-actions" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center;">
                         <label style="display: flex; align-items: center; gap: 6px; font-size: 0.875rem;">
                             <span>匯出月份：</span>
                             <select name="export_ym" id="exportYmSelect" class="select" style="width: auto; min-width: 140px;">
@@ -1073,8 +1074,8 @@ if (!empty($_SESSION['voice_played'])) {
                                     <th class="receipt-col">收據</th>
                                     <th class="hide-m">備註</th>
                                     <th class="ctr">確認狀態</th>
-                                    <th class="ctr">留言</th>
-                                    <th class="ctr">操作</th>
+                                    <th class="ctr print-control">留言</th>
+                                    <th class="ctr print-control">操作</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1126,12 +1127,12 @@ if (!empty($_SESSION['voice_played'])) {
                                             ?>
                                             <span class="ack-chip <?php echo h($ackClass); ?>"><?php echo h($ackLabel); ?></span>
                                         </td>
-                                        <td class="ctr">
+                                        <td class="ctr print-control">
                                             <button type="button" class="btn secondary sm comment-toggle" data-entry-id="<?php echo $eid; ?>" aria-expanded="false" aria-controls="comments-<?php echo $eid; ?>">
                                                 留言 <?php echo $commentCount > 0 ? '(' . $commentCount . ')' : ''; ?>
                                             </button>
                                         </td>
-                                        <td class="ctr">
+                                        <td class="ctr print-control">
                                             <?php
                                             $isEntryCreator = ((int) $entry['user_id'] === $userId);
                                             $isLedgerOwner  = ($accessRole === 'owner');

@@ -61,12 +61,34 @@ function redirect(string $url): void
 }
 
 /**
+ * 依實際入口目錄產生根目錄頁面的相對路徑。
+ */
+function appRootPath(string $page): string
+{
+    $scriptFilename = $_SERVER['SCRIPT_FILENAME'] ?? '';
+    if (!is_string($scriptFilename) || $scriptFilename === '') {
+        return './' . $page;
+    }
+
+    $scriptDir = realpath(dirname($scriptFilename));
+    $adminDir = realpath(__DIR__ . '/admin');
+    if ($scriptDir === false || $adminDir === false) {
+        return './' . $page;
+    }
+
+    if ($scriptDir === $adminDir || str_starts_with($scriptDir, $adminDir . DIRECTORY_SEPARATOR)) {
+        return '../' . $page;
+    }
+    return './' . $page;
+}
+
+/**
  * 要求已登入；未登入則導向登入頁。
  */
 function requireLogin(): void
 {
     if (empty($_SESSION['user_id'])) {
-        redirect('./login.php');
+        redirect(appRootPath('login.php'));
     }
     requireSessionFresh();
 }
@@ -105,7 +127,7 @@ function requireSessionFresh(): void
             setcookie(session_name(), '', time() - 42000, '/');
         }
         session_destroy();
-        redirect('./login.php');
+        redirect(appRootPath('login.php'));
     }
     // 更新最後活動時間
     $_SESSION['last_activity'] = time();
@@ -121,7 +143,7 @@ function requireSessionFresh(): void
             setcookie(session_name(), '', time() - 42000, '/');
         }
         session_destroy();
-        redirect('./login.php');
+        redirect(appRootPath('login.php'));
     }
     // 以資料庫角色刷新 Session 角色，讓 requireAdmin() 依最新權限判斷
     $_SESSION['role'] = (string) ($row['role'] ?? '');
@@ -137,7 +159,7 @@ function requireSessionFresh(): void
             setcookie(session_name(), '', time() - 42000, '/');
         }
         session_destroy();
-        redirect('./login.php');
+        redirect(appRootPath('login.php'));
     }
 }
 
@@ -163,7 +185,7 @@ function requireAdmin(): void
 {
     requireLogin();
     if ((string) ($_SESSION['role'] ?? '') !== 'admin') {
-        redirect('./login.php');
+        redirect(appRootPath('login.php'));
     }
 }
 

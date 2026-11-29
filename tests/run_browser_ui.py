@@ -26,6 +26,12 @@ def main():
                 'INSERT INTO entries(ledger_id,user_id,category,amount_cents,type,entry_date,note) VALUES(?,?,?,?,?,?,?)',
                 (1, uid, 'QA Comparison Browser', 100, 'expense', previous_month_start.isoformat(), 'QA Comparison Browser previous month'),
             )
+            db.execute('UPDATE ledgers SET monthly_budget_cents=? WHERE id=1', (100000,))
+            db.execute('INSERT INTO categories(name,is_active) VALUES(?,1)', ('QA Comparison Browser',))
+            db.execute(
+                'INSERT INTO category_budgets(ledger_id,category,monthly_budget_cents,is_active) VALUES(1,?,?,1)',
+                ('QA Comparison Browser', 10000),
+            )
         sid = next(c.value for h in A.opener.handlers if hasattr(h, 'cookiejar') for c in h.cookiejar if c.name=='cookies_accounting')
         with tempfile.TemporaryDirectory(dir=os.environ.get('HERMES_TEST_TMP')) as profile:
             subprocess.run(['node', str(probe)], env={**os.environ, 'COOKIES_QA_ONLY': '', 'COOKIES_CHROME_PROFILE':profile, 'COOKIES_TEST_BASE':A.base, 'COOKIES_TEST_SESSION':sid}, check=True, timeout=45)

@@ -220,7 +220,16 @@ def main():
             assert (denied[0] == 200 and '無法新增記錄'.encode() in denied[2]) or (denied[0] == 302 and 'error=1' in denied[1].get('Location','')), denied[0]
             assert query("SELECT id FROM entries WHERE note='檢視者不能寫入'") == []
             assert viewer('category_budget.php?ledger_id=1')[0] == 200
-            assert viewer('admin/users.php')[0] in (302,403)
+            admin_denied = viewer('admin/users.php')
+            assert admin_denied[0] == 302, admin_denied[0]
+            admin_location = admin_denied[1].get('Location', '')
+            assert admin_location == '../login.php', admin_location
+            resolved_admin_login = urljoin(base + 'admin/users.php', admin_location)
+            assert resolved_admin_login == base + 'login.php', resolved_admin_login
+            login_page = client(base)('login.php')
+            assert login_page[0] == 200, login_page[0]
+            assert b'action="./login.php"' in login_page[2]
+            assert b'name="username"' in login_page[2] and b'name="password"' in login_page[2]
             print('OK admin creates viewer, viewer can read budget but not write or access admin')
 
             ok_redirect(admin('delete_entry.php', {'csrf_token': csrf, 'id': eid, 'ledger_id': 1}), 'success=1')

@@ -57,7 +57,7 @@
 | **[#36]** | **盤點缺口修正** | `[#36]_inventory-gap-fixes/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅（v0.2 複審通過）<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | |
 | **[#37]** | **後台導向與列印版面修正** | `[#37]_admin-redirect-and-print-layout/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | 後台頁登入導向 404 修正；[#13] 列印版面依 AC3 補齊 |
 | **[#38]** | **收據與 AI 解析回歸測試** | `[#38]_receipt-and-ai-regression-tests/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | 僅新增測試；P8 速率限制需金鑰，未驗證 |
-| **[#39]** | **cPanel 部署後瀏覽器實測** | `[#39]_cpanel-browser-acceptance/` | ⏳ | ❌ | 尚未開始 | ❌ 尚未開始 | Planning 待確認 5 項 |
+| **[#39]** | **cPanel 部署後瀏覽器實測** | `[#39]_cpanel-browser-acceptance/` | ✅ | ❌ | 尚未開始 | ❌ 尚未開始 | Planning 已確認；待開發者部署 |
 
 ---
 

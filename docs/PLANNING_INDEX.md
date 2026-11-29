@@ -30,9 +30,9 @@
 | **[#9]** | **Excel 匯出** | `[#9]_excel-export/` | ✅ | ✅ | review-report.md | ✅ **已完成** | 以 CSV（UTF-8 BOM、公式注入防護）實作 |
 | **[#10]** | **年/季報表** | `[#10]_yearly-quarterly-report/` | ✅ | ✅ | FINAL_REVIEW_REPORT.md | ✅ **已完成** | 缺口由 [#36] 修正 |
 | **[#11]** | **跨帳本彙總** | `[#11]_cross-ledger-summary/` | ✅ | ✅ | Design 內審查 | ✅ **已完成** | dashboard.php |
-| **[#12]** | **收據上傳/OCR** | `[#12]_receipt-upload/` | ✅ | ✅ | REVIEW_REPORT_RECHECK.md | ✅ **已完成** | 無專用自動化測試 |
+| **[#12]** | **收據上傳/OCR** | `[#12]_receipt-upload/` | ✅ | ✅ | REVIEW_REPORT_RECHECK.md | ✅ **已完成** | 專用 HTTP 測試由 [#38] 補齊 |
 | **[#13]** | **帳本統計圖表** | `[#13]_ledger-statistics/` | ✅ | ✅ | 僅設計階段 | ✅ **已完成** | 缺口由 [#36]、[#37] 修正 |
-| **[#14]** | **AI 文字記帳** | `[#14]_ai-text-entry/` | ✅ | ✅ | 僅設計階段 | ✅ **已完成** | 語音輸入已移除，改為純文字 |
+| **[#14]** | **AI 文字記帳** | `[#14]_ai-text-entry/` | ✅ | ✅ | 僅設計階段 | ✅ **已完成** | 端點 HTTP 測試由 [#38] 補齊；live Gemini 未驗證 |
 | **[#15]** | **快速輸入輔助** | `[#15]_quick-entry-assist/` | ✅ | ✅ | 僅規劃階段 | ✅ **已完成** | 缺口由 [#36] 修正 |
 | **[#16]** | **全文搜尋** | `[#16]_full-text-search/` | ✅ | ✅ | 有 | ✅ **已完成** | search.php |
 | **[#17]** | **行事曆視圖** | `[#17]_calendar-view/` | ✅ | ✅ | 設計／實作三階段通過 | ✅ **已完成** | calendar.php |
@@ -56,6 +56,7 @@
 | **[#35]** | **登入來源 is_first_seen 修正** | （無資料夾，記錄於 [#4] Design.md） | ❌ | ❌ | 無 | ✅ **已完成** | `9f6bbd8` |
 | **[#36]** | **盤點缺口修正** | `[#36]_inventory-gap-fixes/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅（v0.2 複審通過）<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | |
 | **[#37]** | **後台導向與列印版面修正** | `[#37]_admin-redirect-and-print-layout/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | 後台頁登入導向 404 修正；[#13] 列印版面依 AC3 補齊 |
+| **[#38]** | **收據與 AI 解析回歸測試** | `[#38]_receipt-and-ai-regression-tests/` | ✅ | ✅ | 設計階段：Spec ✅ / Code ✅ / Security ✅<br/>實作階段：Spec ✅ / Code ✅ / Security ✅ | ✅ **已完成** | 僅新增測試；P8 速率限制需金鑰，未驗證 |
 
 ---
 
@@ -71,7 +72,7 @@
 
 ## 實作完成度分組
 
-### ✅ 已完成（37 項）
+### ✅ 已完成（38 項）
 - [#1] 重複記錄/固定開銷
 - [#2] 類別管理
 - [#3] 轉帳記錄
@@ -109,6 +110,7 @@
 - [#35] 登入來源 is_first_seen 修正
 - [#36] 盤點缺口修正
 - [#37] 後台導向與列印版面修正
+- [#38] 收據與 AI 解析回歸測試
 
 ---
 

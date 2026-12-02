@@ -338,7 +338,8 @@ $typeSel = $_GET['type'] ?? '';
 if (!in_array($typeSel, ['', 'income', 'expense', 'transfer'], true)) {
     $typeSel = '';
 }
-$catSel = isset($_GET['category']) && is_string($_GET['category']) ? trim($_GET['category']) : '';
+$catSel    = inputString($_GET, 'category');
+$targetSel = inputString($_GET, 'target');
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 50;
 
@@ -453,6 +454,48 @@ if ($catSel !== '') {
     $where .= ' AND e.category = :category';
     $params[':category'] = $catSel;
 }
+if ($targetSel === '__none__') {
+    $where .= ' AND NOT EXISTS (SELECT 1 FROM entry_splits es WHERE es.entry_id = e.id)';
+} elseif ($targetSel !== '') {
+    $where .= ' AND EXISTS (SELECT 1 FROM entry_splits es WHERE es.entry_id = e.id AND es.target = :target)';
+    $params[':target'] = $targetSel;
+}
+
+// 若指定單一分攤對象，額外計算該對象於所選期間（與類別／類型條件下）的台幣分攤合計
+$targetPeriodExpenseCents = 0;
+$targetPeriodIncomeCents  = 0;
+if ($targetSel !== '' && $targetSel !== '__none__') {
+    if ($entryDate !== null) {
+        $tWhere  = 'WHERE e.ledger_id = :ledger_id AND e.deleted = 0 AND e.entry_date = :entryDate AND es.target = :target';
+        $tParams = [':ledger_id' => $ledgerId, ':entryDate' => $entryDate, ':target' => $targetSel];
+    } else {
+        $tWhere  = 'WHERE e.ledger_id = :ledger_id AND e.deleted = 0 AND e.entry_date BETWEEN :ms AND :me AND es.target = :target';
+        $tParams = [':ledger_id' => $ledgerId, ':ms' => $monthStart, ':me' => $monthEnd, ':target' => $targetSel];
+    }
+    if ($typeSel !== '') {
+        $tWhere .= ' AND e.type = :type';
+        $tParams[':type'] = $typeSel;
+    }
+    if ($catSel !== '') {
+        $tWhere .= ' AND e.category = :category';
+        $tParams[':category'] = $catSel;
+    }
+    $tStmt = $pdo->prepare("
+        SELECT e.type, COALESCE(SUM(es.amount_cents), 0) AS total_cents
+        FROM entry_splits es
+        INNER JOIN entries e ON e.id = es.entry_id
+        $tWhere
+        GROUP BY e.type
+    ");
+    $tStmt->execute($tParams);
+    while ($tRow = $tStmt->fetch()) {
+        if ($tRow['type'] === 'expense') {
+            $targetPeriodExpenseCents = (int) $tRow['total_cents'];
+        } elseif ($tRow['type'] === 'income') {
+            $targetPeriodIncomeCents = (int) $tRow['total_cents'];
+        }
+    }
+}
 
 // 符合條件總筆數 → 分頁
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM entries e $where");
@@ -523,10 +566,14 @@ foreach ($rows as $row) {
 // 重新索引 entries 為連續陣列
 $entries = array_values($entries);
 
-// 該帳本出現過的類別（供篩選下拉使用；查詢條件以 h() 輸出）
+// 批次讀取本頁傳票的分攤明細
+$entrySplitsMap = fetchSplitsByEntryIds($pdo, array_column($entries, 'id'));
+
+// 該帳本出現過的類別與對象（供篩選下拉使用；查詢條件以 h() 輸出）
 $catStmt = $pdo->prepare('SELECT DISTINCT category FROM entries WHERE ledger_id = :ledger_id AND deleted = 0 ORDER BY category');
 $catStmt->execute([':ledger_id' => $ledgerId]);
 $categories = $catStmt->fetchAll(PDO::FETCH_COLUMN);
+$splitTargets = getLedgerSplitTargets($pdo, $ledgerId, 100);
 
 // [#22] 未配對轉帳筆數（僅屬於當前帳本）
 $stmt = $pdo->prepare('
@@ -550,11 +597,23 @@ if ($typeSel !== '') {
 if ($catSel !== '') {
     $filterBase['category'] = $catSel;
 }
+if ($targetSel !== '') {
+    $filterBase['target'] = $targetSel;
+}
 $filterUrl = function (array $overrides = []) use ($filterBase) {
-    return './ledger.php?' . http_build_query(array_merge($filterBase, $overrides));
+    $merged = array_merge($filterBase, $overrides);
+    if (($merged['entry_date'] ?? null) === '') {
+        unset($merged['entry_date']);
+    }
+    return './ledger.php?' . http_build_query($merged);
 };
-$ymLabel = (new DateTimeImmutable($monthStart))->format('Y 年 n 月');
-$isFiltered = ($typeSel !== '' || $catSel !== '' || $entryDate !== null);
+$monthDt   = new DateTimeImmutable($monthStart, new DateTimeZone('Asia/Taipei'));
+$ymLabel   = $monthDt->format('Y 年 n 月');
+$ymYear    = $monthDt->format('Y');
+$prevYm    = $monthDt->modify('-1 month')->format('Y-m');
+$nextYm    = $monthDt->modify('+1 month')->format('Y-m');
+$currentYm = $today->format('Y-m');
+$isFiltered = ($typeSel !== '' || $catSel !== '' || $targetSel !== '' || $entryDate !== null);
 
 // 側欄「這本帳」：帳本編號、名稱與成員名單（含角色），讓共用帳本的面孔一眼可見
 $memberStmt = $pdo->prepare('SELECT u.username, la.role FROM ledger_access la INNER JOIN users u ON u.id = la.user_id WHERE la.ledger_id = :ledger_id ORDER BY u.username');
@@ -590,10 +649,10 @@ if (!empty($_SESSION['voice_played'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>帳本詳情 - 全家人記帳系統</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203-1">
     <style>
         @media print {
-            .side, .nav, .ctr-actions, .quick, .budget-form, .filters, .pager, .font-size-toggle,
+            .side, .nav, .ctr-actions, .quick, .budget-form, .filters, .filter-box, .month-bar, .target-ribbon, .pager, .font-size-toggle,
             .recurring-card, details.unpaired-transfers, .budget-banner, .comment-toggle,
             .comment-row, .comment-section, .comment-form,
             .page-actions, .budget-box, .category-stats, .category-budget-status, .print-control,
@@ -675,6 +734,7 @@ if (!empty($_SESSION['voice_played'])) {
                             <a href="./import_csv.php?ledger_id=<?php echo h((string) $ledgerId); ?>" class="btn">📤 匯入 CSV 明細</a>
                         <?php endif; ?>
                         <a href="./export_pdf.php?ledger_id=<?php echo h((string) $ledgerId); ?>&amp;ym=<?php echo h($ym); ?>" class="btn">🖨 列印月結單</a>
+                        <a href="./target_report.php?ledger_id=<?php echo h((string) $ledgerId); ?>&amp;year=<?php echo h($ymYear); ?>" class="btn">👥 對象統計</a>
                         <a href="./yearly_report.php?ledger_id=<?php echo h((string) $ledgerId); ?>" class="btn">📊 年度報表</a>
                         <a href="./quarterly_report.php?ledger_id=<?php echo h((string) $ledgerId); ?>" class="btn">📈 季度報表</a>
                         <a href="./comparison_report.php?ledger_id=<?php echo h((string) $ledgerId); ?>" class="btn">📊 收支比較報表</a>
@@ -711,6 +771,17 @@ if (!empty($_SESSION['voice_played'])) {
                 <?php if ($error): ?>
                     <p class="alert error" role="alert"><?php echo h($flashMsg !== '' ? $flashMsg : '操作失敗：記錄不存在或您沒有該帳本的權限。'); ?></p>
                 <?php endif; ?>
+
+                <nav class="month-bar" aria-label="月份切換">
+                    <a class="btn secondary sm" href="<?php echo h($filterUrl(['ym' => $prevYm, 'entry_date' => '', 'page' => 1])); ?>">← 上個月</a>
+                    <div class="month-bar-cur">
+                        <strong><?php echo h($ymLabel); ?></strong>
+                        <?php if ($ym !== $currentYm || $entryDate !== null): ?>
+                            <a class="month-today" href="<?php echo h($filterUrl(['ym' => $currentYm, 'entry_date' => '', 'page' => 1])); ?>">回本月</a>
+                        <?php endif; ?>
+                    </div>
+                    <a class="btn secondary sm" href="<?php echo h($filterUrl(['ym' => $nextYm, 'entry_date' => '', 'page' => 1])); ?>">下個月 →</a>
+                </nav>
 
                 <div class="plates">
                     <div class="plate in"><small><?php echo h($ymLabel); ?>收入</small><div class="v">+<?php echo h(formatCents($incomeCents)); ?></div></div>
@@ -863,33 +934,61 @@ if (!empty($_SESSION['voice_played'])) {
                 </div>
                 <?php endif; ?>
 
-                <form method="GET" action="./ledger.php" class="filters" aria-label="查帳篩選">
-                    <input type="hidden" name="ledger_id" value="<?php echo h((string) $ledgerId); ?>">
-                    <label class="filter">
-                        <span class="filter-label">月份</span>
-                        <input type="month" name="ym" class="input mono filter-input" value="<?php echo h($ym); ?>">
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">類別</span>
-                        <select name="category" class="select filter-input">
-                            <option value="">全部類別</option>
-                            <?php foreach ($categories as $cat): ?>
-                                <option value="<?php echo h($cat); ?>"<?php echo $cat === $catSel ? ' selected' : ''; ?>><?php echo h($cat); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-                    <label class="filter">
-                        <span class="filter-label">類型</span>
-                        <select name="type" class="select filter-input">
-                            <option value="">全部</option>
-                            <option value="expense"<?php echo $typeSel === 'expense' ? ' selected' : ''; ?>>支出聯（藍）</option>
-                            <option value="income"<?php echo $typeSel === 'income' ? ' selected' : ''; ?>>收入聯（紅）</option>
-                            <option value="transfer"<?php echo $typeSel === 'transfer' ? ' selected' : ''; ?>>轉帳</option>
-                        </select>
-                    </label>
-                    <button type="submit" class="btn primary sm">查帳</button>
-                    <a class="btn secondary sm" href="./ledger.php?ledger_id=<?php echo h((string) $ledgerId); ?>">清除</a>
-                </form>
+                <details class="filter-box"<?php echo $isFiltered ? ' open' : ''; ?>>
+                    <summary class="filter-toggle">
+                        <span>篩選查詢（類別・分攤對象・類型・指定月份）</span>
+                        <?php if ($isFiltered): ?>
+                            <span class="role-tag member">已套用篩選</span>
+                        <?php endif; ?>
+                    </summary>
+                    <form method="GET" action="./ledger.php" class="filters" aria-label="查帳篩選">
+                        <input type="hidden" name="ledger_id" value="<?php echo h((string) $ledgerId); ?>">
+                        <label class="filter">
+                            <span class="filter-label">月份</span>
+                            <input type="month" name="ym" class="input mono filter-input" value="<?php echo h($ym); ?>">
+                        </label>
+                        <label class="filter">
+                            <span class="filter-label">類別</span>
+                            <select name="category" class="select filter-input">
+                                <option value="">全部類別</option>
+                                <?php foreach ($categories as $cat): ?>
+                                    <option value="<?php echo h($cat); ?>"<?php echo $cat === $catSel ? ' selected' : ''; ?>><?php echo h($cat); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label class="filter">
+                            <span class="filter-label">分攤對象</span>
+                            <select name="target" class="select filter-input">
+                                <option value="">全部對象</option>
+                                <option value="__none__"<?php echo $targetSel === '__none__' ? ' selected' : ''; ?>>未指定對象</option>
+                                <?php foreach ($splitTargets as $t): ?>
+                                    <option value="<?php echo h($t); ?>"<?php echo $t === $targetSel ? ' selected' : ''; ?>><?php echo h($t); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <label class="filter">
+                            <span class="filter-label">類型</span>
+                            <select name="type" class="select filter-input">
+                                <option value="">全部</option>
+                                <option value="expense"<?php echo $typeSel === 'expense' ? ' selected' : ''; ?>>支出聯（藍）</option>
+                                <option value="income"<?php echo $typeSel === 'income' ? ' selected' : ''; ?>>收入聯（紅）</option>
+                                <option value="transfer"<?php echo $typeSel === 'transfer' ? ' selected' : ''; ?>>轉帳</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="btn primary sm">查帳</button>
+                        <a class="btn secondary sm" href="./ledger.php?ledger_id=<?php echo h((string) $ledgerId); ?>&amp;ym=<?php echo h($ym); ?>">清除</a>
+                    </form>
+                </details>
+
+                <?php if ($targetSel !== '' && $targetSel !== '__none__'): ?>
+                    <div class="target-ribbon">
+                        <span>對象「<strong><?php echo h($targetSel); ?></strong>」於 <?php echo h($entryDate ?? $ymLabel); ?><?php echo $catSel !== '' ? '（' . h($catSel) . '）' : ''; ?>台幣分攤合計：</span>
+                        <span class="mono amt-out">支出 -<?php echo h(formatCents($targetPeriodExpenseCents)); ?></span>
+                        <?php if ($targetPeriodIncomeCents > 0): ?>
+                            <span class="mono amt-in">收入 +<?php echo h(formatCents($targetPeriodIncomeCents)); ?></span>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
 
                 <!-- [#22] 未配對轉帳提醒 -->
                 <?php if ($unpairedTransferCount > 0): ?>
@@ -1059,14 +1158,14 @@ if (!empty($_SESSION['voice_played'])) {
 
                 <h3><?php echo $isFiltered ? '符合條件的記錄' : '分錄記錄'; ?><span class="h3-meta">共 <?php echo h((string) $totalEntries); ?> 筆 · 每頁 50 筆 · 第 <?php echo h((string) $page); ?>/<?php echo h((string) $totalPages); ?> 頁</span></h3>
                 <?php if ($entries): ?>
-                    <div class="table-wrap">
-                        <table class="table">
+                    <div class="table-wrap entry-table-wrap">
+                        <table class="table entry-table">
                             <thead>
                                 <tr>
                                     <th>編號</th>
                                     <th>日期</th>
                                     <th>成員</th>
-                                    <th>類別</th>
+                                    <th>類別／分攤</th>
                                     <th>幣別</th>
                                     <th class="num">原幣金額</th>
                                     <th class="num">匯率</th>
@@ -1083,25 +1182,37 @@ if (!empty($_SESSION['voice_played'])) {
                                     $eid = (int) $entry['id'];
                                     $comments = $commentsByEntry[$eid] ?? [];
                                     $commentCount = count($comments);
+                                    $entrySplits = $entrySplitsMap[$eid] ?? [];
                                     $curr = (string) ($entry['currency'] ?? 'TWD');
                                     $origAmt = displayOriginalCents((int) ($entry['original_amount_cents'] ?? 0), (int) $entry['amount_cents'], $curr);
                                     $rate = (int) ($entry['exchange_rate'] ?? 10000);
+                                    $rowKind = $entry['type'] === 'income' ? 'in' : ($entry['type'] === 'expense' ? 'out' : 'transfer');
+                                    $editSplitUrl = './edit_splits.php?' . http_build_query($filterBase + ['id' => $eid]);
                                 ?>
-                                    <tr>
-                                        <td>
+                                    <tr class="entry-row <?php echo h($rowKind); ?>">
+                                        <td data-label="編號" class="entry-cell-vno">
                                             <span class="vno <?php echo $entry['type'] === 'income' ? 'in' : ($entry['type'] === 'expense' ? 'out' : 'plain'); ?>"><?php echo $entry['type'] === 'income' ? '收' : ($entry['type'] === 'expense' ? '支' : '轉'); ?>-<?php echo h(str_pad((string) $entry['id'], 3, '0', STR_PAD_LEFT)); ?></span>
                                             <?php if ($entry['type'] === 'transfer' && $entry['transfer_pair_id'] !== null): ?>
                                                 <span class="meta">已配對</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="mono"><?php echo h($entry['entry_date']); ?></td>
-                                        <td><?php echo h($entry['username']); ?></td>
-                                        <td><?php echo h($entry['category']); ?></td>
-                                        <td><span class="currency-tag"><?php echo h($curr); ?></span></td>
-                                        <td class="num mono"><?php echo h(formatForeignAmount($origAmt, $curr)); ?></td>
-                                        <td class="num mono"><?php echo h(formatExchangeRate($rate)); ?></td>
-                                        <td class="num <?php echo $entry['type'] === 'income' ? 'amt-in' : ($entry['type'] === 'expense' ? 'amt-out' : 'amt-neutral'); ?>"><?php echo h(($entry['type'] === 'income' ? '+' : ($entry['type'] === 'expense' ? '-' : '')) . formatCents((int) $entry['amount_cents'])); ?></td>
-                                        <td class="receipt-col ctr">
+                                        <td data-label="日期" class="mono"><?php echo h($entry['entry_date']); ?></td>
+                                        <td data-label="成員"><?php echo h($entry['username']); ?></td>
+                                        <td data-label="類別／分攤" class="entry-cell-cat">
+                                            <div><?php echo h($entry['category']); ?></div>
+                                            <?php if ($entrySplits): ?>
+                                                <div class="split-tags">
+                                                    <?php foreach ($entrySplits as $sp): ?>
+                                                        <span class="split-tag<?php echo ($targetSel !== '' && $sp['target'] === $targetSel) ? ' active' : ''; ?>"><?php echo h($sp['target']); ?> <b class="mono"><?php echo h(formatCents($sp['amount_cents'])); ?></b></span>
+                                                    <?php endforeach; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td data-label="幣別"<?php echo $curr === 'TWD' ? ' class="twd-meta-cell"' : ''; ?>><span class="currency-tag"><?php echo h($curr); ?></span></td>
+                                        <td data-label="原幣金額" class="num mono<?php echo $curr === 'TWD' ? ' twd-meta-cell' : ''; ?>"><?php echo h(formatForeignAmount($origAmt, $curr)); ?></td>
+                                        <td data-label="匯率" class="num mono<?php echo $curr === 'TWD' ? ' twd-meta-cell' : ''; ?>"><?php echo h(formatExchangeRate($rate)); ?></td>
+                                        <td data-label="台幣金額" class="num entry-cell-amt <?php echo $entry['type'] === 'income' ? 'amt-in' : ($entry['type'] === 'expense' ? 'amt-out' : 'amt-neutral'); ?>"><?php echo h(($entry['type'] === 'income' ? '+' : ($entry['type'] === 'expense' ? '-' : '')) . formatCents((int) $entry['amount_cents'])); ?></td>
+                                        <td data-label="收據" class="receipt-col ctr<?php echo empty($entry['receipt_path']) ? ' empty-m-cell' : ''; ?>">
                                             <?php if (!empty($entry['receipt_path'])): ?>
                                                 <a href="./view_receipt.php?id=<?php echo h((string) $entry['id']); ?>&amp;mode=inline" class="receipt-thumb" target="_blank" rel="noopener noreferrer" title="檢視收據">
                                                     <img src="./view_receipt.php?id=<?php echo h((string) $entry['id']); ?>&mode=inline" alt="收據" loading="lazy" width="48" height="48">
@@ -1110,8 +1221,8 @@ if (!empty($_SESSION['voice_played'])) {
                                                 <span class="meta">—</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?php echo h($entry['note']); ?></td>
-                                        <td class="ctr">
+                                        <td data-label="備註" class="note-cell<?php echo trim((string) $entry['note']) === '' ? ' empty-m-cell' : ''; ?>"><?php echo h($entry['note']); ?></td>
+                                        <td data-label="確認狀態" class="ctr">
                                             <?php
                                             $ackStatus = $entry['ack_status'] ?? 'pending';
                                             $ackClass = match ($ackStatus) {
@@ -1127,12 +1238,12 @@ if (!empty($_SESSION['voice_played'])) {
                                             ?>
                                             <span class="ack-chip <?php echo h($ackClass); ?>"><?php echo h($ackLabel); ?></span>
                                         </td>
-                                        <td class="ctr print-control">
+                                        <td data-label="留言" class="ctr print-control">
                                             <button type="button" class="btn secondary sm comment-toggle" data-entry-id="<?php echo $eid; ?>" aria-expanded="false" aria-controls="comments-<?php echo $eid; ?>">
                                                 留言 <?php echo $commentCount > 0 ? '(' . $commentCount . ')' : ''; ?>
                                             </button>
                                         </td>
-                                        <td class="ctr print-control">
+                                        <td data-label="操作" class="ctr print-control entry-cell-ops">
                                             <?php
                                             $isEntryCreator = ((int) $entry['user_id'] === $userId);
                                             $isLedgerOwner  = ($accessRole === 'owner');
@@ -1157,10 +1268,17 @@ if (!empty($_SESSION['voice_played'])) {
                                                     <button type="submit" class="btn danger sm">爭議</button>
                                                 </form>
                                                 <?php if ($canEditEntry): ?>
+                                                <?php if ($entry['type'] !== 'transfer'): ?>
+                                                <a href="<?php echo h($editSplitUrl); ?>" class="btn secondary sm">分攤</a>
+                                                <?php endif; ?>
                                                 <a href="./edit_entry.php?ledger_id=<?php echo h((string) $ledgerId); ?>&id=<?php echo h((string) $entry['id']); ?>" class="btn secondary sm">編輯</a>
                                                 <form method="POST" action="./delete_entry.php" data-confirm="確定要作廢這筆記錄嗎？" style="display:inline;">
                                                     <input type="hidden" name="id" value="<?php echo h((string) $entry['id']); ?>">
                                                     <input type="hidden" name="ledger_id" value="<?php echo h((string) $ledgerId); ?>">
+                                                    <input type="hidden" name="ym" value="<?php echo h($ym); ?>">
+                                                    <input type="hidden" name="type" value="<?php echo h($typeSel); ?>">
+                                                    <input type="hidden" name="category" value="<?php echo h($catSel); ?>">
+                                                    <input type="hidden" name="target" value="<?php echo h($targetSel); ?>">
                                                     <input type="hidden" name="csrf_token" value="<?php echo h(csrfToken()); ?>">
                                                     <button type="submit" class="btn danger sm">作廢</button>
                                                 </form>
@@ -1176,7 +1294,7 @@ if (!empty($_SESSION['voice_played'])) {
                                     </tr>
                                     <!-- 留言展開區塊 -->
                                     <tr id="comments-<?php echo $eid; ?>" class="comment-row" style="display:none;">
-                                        <td colspan="10">
+                                        <td colspan="13">
                                             <div class="comment-section">
                                                 <!-- 留言列表 -->
                                                 <div class="comment-list" role="region" aria-label="留言列表">
@@ -1307,6 +1425,6 @@ if (!empty($_SESSION['voice_played'])) {
             margin-top: 0;
         }
     </style>
-    <script src="./assets/app.js?v=30"></script>
+    <script src="./assets/app.js?v=31"></script>
 </body>
 </html>

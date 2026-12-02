@@ -56,7 +56,7 @@ function getPdo(): PDO
     return $pdo;
 }
 
-const SCHEMA_VERSION = 34;
+const SCHEMA_VERSION = 35;
 
 /**
  * 建立資料表與索引（若尚不存在）。
@@ -349,6 +349,21 @@ SQL);
     CREATE INDEX IF NOT EXISTS idx_entry_comments_entry_id ON entry_comments(entry_id);
     CREATE INDEX IF NOT EXISTS idx_entry_comments_created_at ON entry_comments(created_at);
     CREATE INDEX IF NOT EXISTS idx_entry_comments_deleted ON entry_comments(deleted);
+SQL);
+
+    // entry_splits 表（對象分攤明細：以台幣整數分儲存，與 entries.amount_cents 一致）
+    $pdo->exec(<<<'SQL'
+    CREATE TABLE IF NOT EXISTS entry_splits (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        entry_id     INTEGER NOT NULL,
+        target       TEXT    NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
+    );
+SQL);
+    $pdo->exec(<<<'SQL'
+    CREATE INDEX IF NOT EXISTS idx_entry_splits_entry_id ON entry_splits(entry_id);
+    CREATE INDEX IF NOT EXISTS idx_entry_splits_target   ON entry_splits(target);
 SQL);
 
     // 先查詢 entries 表結構，供後續 migration 使用

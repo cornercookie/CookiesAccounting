@@ -43,11 +43,29 @@ $access = $stmt->fetch();
 if ($access === false) {
     redirect('./ledgers.php?error=1');
 }
+$returnParams = ['ledger_id' => $ledgerId];
+$ymRaw = inputString($_POST, 'ym');
+if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ymRaw)) {
+    $returnParams['ym'] = $ymRaw;
+}
+$typeRaw = inputString($_POST, 'type');
+if (in_array($typeRaw, ['income', 'expense', 'transfer'], true)) {
+    $returnParams['type'] = $typeRaw;
+}
+$catRaw = inputString($_POST, 'category');
+if ($catRaw !== '') {
+    $returnParams['category'] = $catRaw;
+}
+$targetRaw = inputString($_POST, 'target');
+if ($targetRaw !== '') {
+    $returnParams['target'] = $targetRaw;
+}
+
 if ((int) ($access['archived'] ?? 0) === 1) {
-    redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1');
+    redirect('./ledger.php?' . http_build_query($returnParams + ['error' => 1]));
 }
 if (!in_array($access['role'], ['owner', 'member'], true)) {
-    redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1');
+    redirect('./ledger.php?' . http_build_query($returnParams + ['error' => 1]));
 }
 
 // 權限矩陣「僅限自己建立的記錄」：owner 可作廢帳本內所有記錄；member 僅限自己建立的記錄
@@ -65,7 +83,7 @@ $stmt = $pdo->prepare('
 ');
 $stmt->execute([':id' => $id, ':ledger_id' => $ledgerId, ':is_owner' => $isLedgerOwner, ':user_id' => $userId]);
 if ($stmt->fetch() === false) {
-    redirect('./ledger.php?ledger_id=' . $ledgerId . '&error=1');
+    redirect('./ledger.php?' . http_build_query($returnParams + ['error' => 1]));
 }
 
 // 軟刪除：prepared statement，並且只作廢尚未刪除的記錄（SELECT 與 UPDATE 套用同一權限條件）
@@ -93,4 +111,4 @@ if ($deleted) {
     logAudit('entry_delete', 'entry #' . $id . ' · ledger ' . $ledgerId);
 }
 
-redirect('./ledger.php?ledger_id=' . $ledgerId . '&' . ($deleted ? 'success=1' : 'error=1'));
+redirect('./ledger.php?' . http_build_query($returnParams + ($deleted ? ['success' => 1] : ['error' => 1])));

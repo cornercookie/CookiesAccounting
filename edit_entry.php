@@ -72,6 +72,15 @@ $todayDate = (new DateTimeImmutable('now', new DateTimeZone('Asia/Taipei')))->fo
 $category  = (string) $entry['category'];
 $note      = (string) $entry['note'];
 $type      = (string) $entry['type'];
+$suggestedTargets = getSuggestedSplitTargets($pdo, $ledgerId);
+$splitRows = [];
+$existingSplitMap = fetchSplitsByEntryIds($pdo, [$entryId]);
+foreach ($existingSplitMap[$entryId] ?? [] as $sp) {
+    $splitRows[] = [
+        'target' => $sp['target'],
+        'amount' => formatCentsInput($sp['amount_cents']),
+    ];
+}
 $error     = '';
 $success   = '';
 
@@ -93,6 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $type      = $_POST['type'] ?? '';
         $currency  = inputString($_POST, 'currency', 'TWD');
         $exchangeRate = inputString($_POST, 'exchange_rate', '1.0000');
+        $rawSplitTargets = $_POST['split_target'] ?? [];
+        $rawSplitAmounts = $_POST['split_amount'] ?? [];
+        $hasSplitFields  = array_key_exists('split_submitted', $_POST) || array_key_exists('split_target', $_POST);
+        if ($hasSplitFields) {
+            $splitRows = parseAndValidateSplits($rawSplitTargets, $rawSplitAmounts, 0)['formRows'];
+        }
 
         // 後端二次驗證【後端必驗】
         if (!isSupportedCurrency($currency)) {
@@ -128,6 +143,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            // 對象分攤驗證（僅於表單包含分攤欄位時覆寫，兼容舊版 API/測試 POST）
+            $validatedSplits = null;
+            if (!$error && $hasSplitFields) {
+                $splitCheck = parseAndValidateSplits($rawSplitTargets, $rawSplitAmounts, $cents);
+                $splitRows  = $splitCheck['formRows'];
+                if ($type === 'transfer' && !empty($splitRows)) {
+                    $error = '轉帳記錄不支援對象分攤，請清除分攤明細。';
+                } elseif ($splitCheck['error'] !== '') {
+                    $error = $splitCheck['error'];
+                } else {
+                    $validatedSplits = $splitCheck['splits'];
+                }
+            } elseif (!$error && $type === 'transfer') {
+                $validatedSplits = [];
+            }
+
             if (!$error) {
             // 處理收據上傳（可更換）
             $receiptPath = (string) ($entry['receipt_path'] ?? '');
@@ -148,37 +179,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$receiptUploadFailed) {
                 // 更新條件與載入查詢一致：member 僅能更新自己建立的記錄（owner 不限）
-                $stmt = $pdo->prepare('
-                    UPDATE entries
-                    SET amount_cents = :amount_cents,
-                        type = :type,
-                        category = :category,
-                        entry_date = :entry_date,
-                        note = :note,
-                        receipt_path = :receipt_path,
-                        currency = :currency,
-                        exchange_rate = :exchange_rate,
-                        original_amount_cents = :original_amount_cents
-                    WHERE id = :entry_id
-                      AND ledger_id = :ledger_id
-                      AND deleted = 0
-                      AND (:is_owner = 1 OR user_id = :user_id)
-                ');
-                $stmt->execute([
-                    ':amount_cents' => $cents,
-                    ':type'        => $type,
-                    ':category'    => $category,
-                    ':entry_date'  => $entryDate,
-                    ':note'        => $note,
-                    ':receipt_path'=> $receiptPath,
-                    ':currency'    => $currency,
-                    ':exchange_rate' => $rateBasisPoints,
-                    ':original_amount_cents' => $foreignCents,
-                    ':entry_id'    => $entryId,
-                    ':ledger_id'   => $ledgerId,
-                    ':is_owner'    => $isLedgerOwner,
-                    ':user_id'     => $userId,
-                ]);
+                $pdo->beginTransaction();
+                try {
+                    $stmt = $pdo->prepare('
+                        UPDATE entries
+                        SET amount_cents = :amount_cents,
+                            type = :type,
+                            category = :category,
+                            entry_date = :entry_date,
+                            note = :note,
+                            receipt_path = :receipt_path,
+                            currency = :currency,
+                            exchange_rate = :exchange_rate,
+                            original_amount_cents = :original_amount_cents
+                        WHERE id = :entry_id
+                          AND ledger_id = :ledger_id
+                          AND deleted = 0
+                          AND (:is_owner = 1 OR user_id = :user_id)
+                    ');
+                    $stmt->execute([
+                        ':amount_cents' => $cents,
+                        ':type'        => $type,
+                        ':category'    => $category,
+                        ':entry_date'  => $entryDate,
+                        ':note'        => $note,
+                        ':receipt_path'=> $receiptPath,
+                        ':currency'    => $currency,
+                        ':exchange_rate' => $rateBasisPoints,
+                        ':original_amount_cents' => $foreignCents,
+                        ':entry_id'    => $entryId,
+                        ':ledger_id'   => $ledgerId,
+                        ':is_owner'    => $isLedgerOwner,
+                        ':user_id'     => $userId,
+                    ]);
+                    if ($validatedSplits !== null) {
+                        saveEntrySplits($pdo, $entryId, $validatedSplits);
+                    }
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
                 logAudit('entry_edit', json_encode([
                     'entry_id' => $entryId,
                     'ledger_id' => $ledgerId,
@@ -187,6 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'currency' => $currency,
                     'exchange_rate' => $rateBasisPoints,
                     'original_amount_cents' => $foreignCents,
+                    'splits_count' => $validatedSplits !== null ? count($validatedSplits) : count($existingSplitMap[$entryId] ?? []),
                     'changed_fields' => ['currency', 'exchange_rate', 'amount_cents', 'original_amount_cents'],
                 ], JSON_UNESCAPED_UNICODE));
                 $_SESSION['voice_played'] = 1;
@@ -204,7 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>編輯記錄 - 全家人記帳系統</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203-1">
 </head>
 <body>
     <div class="app">
@@ -351,6 +393,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </div>
 
                             <div class="field field-full">
+                                <input type="hidden" name="split_submitted" value="1">
+                                <details class="filter-box split-box" data-split-editor data-total-input="#amount" data-currency-select="#currency" data-rate-input="#exchange_rate" data-type-select="#type" data-datalist="split-target-list"<?php echo !empty($splitRows) ? ' open' : ''; ?>>
+                                    <summary class="filter-toggle">
+                                        <span>對象分攤（選填・例如：爸 500、媽 500、兒子 500、女兒 500）</span>
+                                        <span class="role-tag member" data-split-badge<?php echo empty($splitRows) ? ' hidden' : ''; ?>><?php echo !empty($splitRows) ? '已填 ' . h((string) count($splitRows)) . ' 筆' : ''; ?></span>
+                                    </summary>
+                                    <div class="split-body">
+                                        <p class="meta split-hint">點下方對象快速加入分攤列，再點「一鍵均分」或手動填入台幣金額（加總需等於台幣總金額；轉帳不支援分攤）。</p>
+                                        <datalist id="split-target-list">
+                                            <?php foreach ($suggestedTargets as $t): ?>
+                                                <option value="<?php echo h($t); ?>"></option>
+                                            <?php endforeach; ?>
+                                        </datalist>
+                                        <div class="cat-chips split-chips" aria-label="常用對象快選">
+                                            <?php foreach ($suggestedTargets as $t): ?>
+                                                <button type="button" class="cat-chip" data-split-chip="<?php echo h($t); ?>"><?php echo h($t); ?></button>
+                                            <?php endforeach; ?>
+                                        </div>
+
+                                        <div class="split-rows" data-split-rows>
+                                            <?php foreach ($splitRows as $sr): ?>
+                                                <div class="split-row">
+                                                    <input type="text" name="split_target[]" class="input split-target-in" maxlength="50" list="split-target-list" aria-label="分攤對象" placeholder="對象（例如：爸）" value="<?php echo h($sr['target']); ?>">
+                                                    <input type="text" name="split_amount[]" class="input mono split-amount-in" inputmode="decimal" aria-label="分攤台幣金額" placeholder="台幣金額" value="<?php echo h($sr['amount']); ?>">
+                                                    <button type="button" class="btn secondary sm split-rm" aria-label="移除此筆分攤">×</button>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        </div>
+
+                                        <div class="split-tools">
+                                            <button type="button" class="btn secondary sm" data-split-add>＋ 新增對象</button>
+                                            <button type="button" class="btn sm" data-split-even>一鍵均分</button>
+                                            <button type="button" class="btn secondary sm" data-split-clear>清除分攤</button>
+                                        </div>
+
+                                        <div class="split-status idle" data-split-status role="status" aria-live="polite">未設定對象分攤（可留空直接儲存）。點選上方對象即可快速拆帳。</div>
+                                    </div>
+                                </details>
+                            </div>
+
+                            <div class="field field-full">
                                 <label for="note" class="label">備註（選填）</label>
                                 <textarea name="note" id="note" rows="3" class="textarea"><?php echo h($note); ?></textarea>
                             </div>
@@ -371,6 +454,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 
-        <script src="./assets/app.js?v=30"></script>
+        <script src="./assets/app.js?v=31"></script>
+    <script src="./assets/splits.js?v=20261203-1"></script>
 </body>
 </html>

@@ -14,17 +14,24 @@ class TestSchemaVersion(unittest.TestCase):
 
     def test_schema_version_and_indexes_after_fixture_startup(self):
         with f.AccountingTest.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 34)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 35)
             indexes = {
                 row[0]
                 for row in db.execute(
-                    "SELECT name FROM sqlite_master WHERE type='index' AND name IN (?,?)",
-                    ('idx_entries_ledger_deleted_date', 'idx_entries_recurring_source_date'),
+                    "SELECT name FROM sqlite_master WHERE type='index' AND name IN (?,?,?,?)",
+                    (
+                        'idx_entries_ledger_deleted_date',
+                        'idx_entries_recurring_source_date',
+                        'idx_entry_splits_entry_id',
+                        'idx_entry_splits_target',
+                    ),
                 )
             }
         self.assertEqual(indexes, {
             'idx_entries_ledger_deleted_date',
             'idx_entries_recurring_source_date',
+            'idx_entry_splits_entry_id',
+            'idx_entry_splits_target',
         })
 
     def test_old_schema_version_reruns_migrations(self):
@@ -35,7 +42,7 @@ class TestSchemaVersion(unittest.TestCase):
         status, _, _ = f.AccountingTest.request('/dashboard.php')
         self.assertEqual(status, 200)
         with f.AccountingTest.connect() as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 34)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 35)
             index = db.execute(
                 "SELECT name FROM sqlite_master WHERE type='index' AND name=?",
                 ('idx_entries_recurring_source_date',),

@@ -137,7 +137,7 @@ if ($databaseAvailable && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>登入 - 全家人記帳系統</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203-1">
 </head>
 <body>
     <div class="login-page">

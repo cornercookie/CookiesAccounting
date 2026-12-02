@@ -144,7 +144,7 @@
         var row = document.getElementById('comments-' + entryId);
         var isExpanded = this.getAttribute('aria-expanded') === 'true';
         if (row) {
-          row.style.display = isExpanded ? 'none' : 'table-row';
+          row.style.display = isExpanded ? 'none' : '';
           this.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
         }
       });

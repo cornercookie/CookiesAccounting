@@ -359,6 +359,7 @@ erDiagram
 | v8 | 2026-11 | category_budgets 新增唯一索引 `uq_category_budgets_ledger_category_active` [#26] | 向前相容，try-catch 守衛不中斷 |
 | v9 | 2026-11 | [#29] 確認 `recurring_entries` 表無多幣別三欄位（currency / exchange_rate / original_amount_cents），`entries` 表已由 [#24] 新增三欄位；無資料庫異動，僅文件記錄 | 無異動，文件化既有設計決策 |
 | v10 | 2026-11 | [#26] 預算唯一索引切換至 `uq_category_budgets_active_only` | 保留原資料與多筆停用歷史 |
+| v11 | 2026-12 | 新增 `entry_splits` 表（對象分攤明細，`SCHEMA_VERSION = 35`） | 向前相容，冪等建表與索引 |
 
 > **遷移原則**：`ensureSchema()` 在每次 `getPdo()` 執行，所有 ALTER 皆有冪等性守衛（檢查欄位/索引是否存在）。
 

@@ -78,7 +78,7 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>儀表板 - 全家人記帳系統</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203-1">
 </head>
 <body>
     <div class="app">
@@ -294,7 +294,7 @@ try {
                 <p class="summary-h">各帳本 · 本月收支</p>
                 <?php if ($ledgerSummaries): ?>
                     <div class="table-wrap">
-                        <table class="table">
+                        <table class="table resp-table">
                             <thead>
                                 <tr>
                                     <th rowspan="2">帳本</th>
@@ -330,20 +330,21 @@ try {
                                             }
                                         }
                                     ?>
-                                    <tr>
-                                        <td><a class="ledger-link" href="./ledger.php?ledger_id=<?php echo h((string) $ls['id']); ?>"><strong><?php echo h($ls['name']); ?></strong></a><?php if ($lsBudgetChip !== ''): ?> <span class="budget-chip <?php echo h($lsBudgetChip); ?>"><?php echo $lsBudgetChip === 'danger' && (int) $ls['month_expense'] === $lsBudget ? '已達預算上限' : ($lsBudgetChip === 'danger' ? '已超支' : '近上限'); ?></span><?php endif; ?></td>
-                                        <td><span class="role-tag <?php echo h($ls['access_role']); ?>"><?php echo h($ls['access_role']); ?></span></td>
-                                        <td class="num amt-in">+<?php echo h(formatCents((int) $ls['month_income'])); ?></td>
-                                        <td class="num amt-out">-<?php echo h(formatCents((int) $ls['month_expense'])); ?></td>
-                                        <td class="num"><?php echo h($lsBalance >= 0 ? '+' : '') . h(formatCents($lsBalance)); ?></td>
-                                        <td class="num amt-neutral"><?php echo h(formatCents((int) $ls['month_transfer'])); ?></td>
-                                        <td class="num amt-in">+<?php echo h(formatCents((int) $ls['total_income'])); ?></td>
-                                        <td class="num amt-out">-<?php echo h(formatCents((int) $ls['total_expense'])); ?></td>
-                                        <td class="num"><?php echo h($lsTotalBalance >= 0 ? '+' : '') . h(formatCents($lsTotalBalance)); ?></td>
-                                        <td class="num hide-m"><?php echo h((string) $ls['entry_count']); ?></td>
-                                        <td class="ctr">
+                                    <tr class="resp-row">
+                                        <td data-label="帳本" class="resp-title-cell"><a class="ledger-link" href="./ledger.php?ledger_id=<?php echo h((string) $ls['id']); ?>"><strong><?php echo h($ls['name']); ?></strong></a><?php if ($lsBudgetChip !== ''): ?> <span class="budget-chip <?php echo h($lsBudgetChip); ?>"><?php echo $lsBudgetChip === 'danger' && (int) $ls['month_expense'] === $lsBudget ? '已達預算上限' : ($lsBudgetChip === 'danger' ? '已超支' : '近上限'); ?></span><?php endif; ?></td>
+                                        <td data-label="您的身份"><span class="role-tag <?php echo h($ls['access_role']); ?>"><?php echo h($ls['access_role']); ?></span></td>
+                                        <td data-label="本月收入" class="num amt-in">+<?php echo h(formatCents((int) $ls['month_income'])); ?></td>
+                                        <td data-label="本月支出" class="num amt-out">-<?php echo h(formatCents((int) $ls['month_expense'])); ?></td>
+                                        <td data-label="本月結餘" class="num"><?php echo h($lsBalance >= 0 ? '+' : '') . h(formatCents($lsBalance)); ?></td>
+                                        <td data-label="本月轉帳" class="num amt-neutral"><?php echo h(formatCents((int) $ls['month_transfer'])); ?></td>
+                                        <td data-label="累計總收入" class="num amt-in">+<?php echo h(formatCents((int) $ls['total_income'])); ?></td>
+                                        <td data-label="累計總支出" class="num amt-out">-<?php echo h(formatCents((int) $ls['total_expense'])); ?></td>
+                                        <td data-label="累計總損益" class="num"><?php echo h($lsTotalBalance >= 0 ? '+' : '') . h(formatCents($lsTotalBalance)); ?></td>
+                                        <td data-label="記錄數" class="num hide-m"><?php echo h((string) $ls['entry_count']); ?></td>
+                                        <td data-label="操作" class="ctr resp-ops-cell">
                                             <div class="actions">
                                                 <a href="./ledger.php?ledger_id=<?php echo h((string) $ls['id']); ?>" class="btn sm">進入</a>
+                                                <a href="./target_report.php?ledger_id=<?php echo h((string) $ls['id']); ?>" class="btn sm secondary">對象統計</a>
                                                 <a href="./yearly_report.php?ledger_id=<?php echo h((string) $ls['id']); ?>" class="btn sm secondary">年度報表</a>
                                                 <a href="./quarterly_report.php?ledger_id=<?php echo h((string) $ls['id']); ?>" class="btn sm secondary">季度報表</a>
                                                 <a href="./comparison_report.php?ledger_id=<?php echo h((string) $ls['id']); ?>" class="btn sm secondary">收支比較報表</a>

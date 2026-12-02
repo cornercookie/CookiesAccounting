@@ -1118,3 +1118,245 @@ function buildContentDisposition(string $filename): string
     $encodedName = rawurlencode($filename);
     return 'attachment; filename="' . $asciiName . '"; filename*=UTF-8\'\'' . $encodedName;
 }
+
+/**
+ * 將整數分金額格式化為表單輸入用字串（不含千分位逗號，整數時省略 .00）。
+ * 例如 50000 -> '500'，50050 -> '500.50'。
+ */
+function formatCentsInput(int $cents): string
+{
+    $abs       = abs($cents);
+    $dollars   = intdiv($abs, 100);
+    $centsPart = $abs % 100;
+    if ($centsPart === 0) {
+        return (string) $dollars;
+    }
+    return $dollars . '.' . str_pad((string) $centsPart, 2, '0', STR_PAD_LEFT);
+}
+
+/**
+ * 以純整數運算計算占比字串（精確至小數點後一位，不使用 FLOAT）。
+ */
+function formatPercentTenths(int $part, int $whole): string
+{
+    if ($whole <= 0 || $part <= 0) {
+        return '0.0%';
+    }
+    $tenths = intdiv($part * 1000 + intdiv($whole, 2), $whole);
+    return intdiv($tenths, 10) . '.' . ($tenths % 10) . '%';
+}
+
+/**
+ * 預設常用分攤對象清單（供尚未累積紀錄的帳本快速點選）。
+ *
+ * @return string[]
+ */
+function defaultSplitTargets(): array
+{
+    return ['爸', '媽', '兒子', '女兒', '兄弟姊妹', '親戚', '朋友'];
+}
+
+/**
+ * 取得該帳本曾使用過的分攤對象（依使用次數與近期優先，供篩選下拉與報表用）。
+ *
+ * @return string[]
+ */
+function getLedgerSplitTargets(PDO $pdo, int $ledgerId, int $limit = 50): array
+{
+    $stmt = $pdo->prepare('
+        SELECT s.target
+        FROM entry_splits s
+        INNER JOIN entries e ON e.id = s.entry_id
+        WHERE e.ledger_id = :ledger_id
+          AND e.deleted = 0
+          AND s.target != \'\'
+        GROUP BY s.target
+        ORDER BY COUNT(*) DESC, MAX(s.id) DESC
+        LIMIT :limit
+    ');
+    $stmt->bindValue(':ledger_id', $ledgerId, PDO::PARAM_INT);
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/**
+ * 取得表單快速點選用的對象清單：先列該帳本常用對象，再補入預設對象（去重）。
+ *
+ * @return string[]
+ */
+function getSuggestedSplitTargets(PDO $pdo, int $ledgerId): array
+{
+    $used = getLedgerSplitTargets($pdo, $ledgerId, 20);
+    $merged = $used;
+    foreach (defaultSplitTargets() as $t) {
+        if (!in_array($t, $merged, true)) {
+            $merged[] = $t;
+        }
+    }
+    return $merged;
+}
+
+/**
+ * 批次查詢多筆傳票的分攤明細，回傳 [entry_id => [['id'=>..,'target'=>..,'amount_cents'=>..], ...]]。
+ *
+ * @param int[] $entryIds
+ * @return array<int, array<int, array{id:int, target:string, amount_cents:int}>>
+ */
+function fetchSplitsByEntryIds(PDO $pdo, array $entryIds): array
+{
+    $ids = array_values(array_unique(array_filter(
+        array_map('intval', $entryIds),
+        static fn (int $id): bool => $id > 0
+    )));
+    if (!$ids) {
+        return [];
+    }
+
+    $placeholders = [];
+    $params = [];
+    foreach ($ids as $i => $id) {
+        $key = ':eid' . $i;
+        $placeholders[] = $key;
+        $params[$key] = $id;
+    }
+
+    $sql = 'SELECT id, entry_id, target, amount_cents
+            FROM entry_splits
+            WHERE entry_id IN (' . implode(',', $placeholders) . ')
+            ORDER BY id ASC';
+    $stmt = $pdo->prepare($sql);
+    foreach ($params as $key => $val) {
+        $stmt->bindValue($key, $val, PDO::PARAM_INT);
+    }
+    $stmt->execute();
+
+    $grouped = [];
+    while ($row = $stmt->fetch()) {
+        $eid = (int) $row['entry_id'];
+        $grouped[$eid][] = [
+            'id'           => (int) $row['id'],
+            'target'       => (string) $row['target'],
+            'amount_cents' => (int) $row['amount_cents'],
+        ];
+    }
+    return $grouped;
+}
+
+/**
+ * 解析並嚴格驗證表單送出的對象分攤明細（純整數台幣分計算，不含 FLOAT）。
+ *
+ * @param mixed $rawTargets POST split_target 陣列
+ * @param mixed $rawAmounts POST split_amount 陣列
+ * @param int   $totalCents 主傳票台幣總金額（整數分）
+ * @return array{splits: array<int, array{target:string, amount_cents:int}>, formRows: array<int, array{target:string, amount:string}>, error: string}
+ */
+function parseAndValidateSplits(mixed $rawTargets, mixed $rawAmounts, int $totalCents): array
+{
+    $targets = is_array($rawTargets) ? array_values($rawTargets) : [];
+    $amounts = is_array($rawAmounts) ? array_values($rawAmounts) : [];
+    $count   = max(count($targets), count($amounts));
+
+    $formRows = [];
+    $merged   = [];
+    $error    = '';
+
+    for ($i = 0; $i < $count; $i++) {
+        $t = is_string($targets[$i] ?? null) ? trim($targets[$i]) : '';
+        $a = is_string($amounts[$i] ?? null) ? trim($amounts[$i]) : '';
+
+        if ($t === '' && $a === '') {
+            continue;
+        }
+
+        $formRows[] = ['target' => $t, 'amount' => $a];
+
+        if ($error !== '') {
+            continue;
+        }
+
+        if ($t === '') {
+            $error = '請為每一筆分攤輸入對象名稱（例如：爸、媽、兒子、女兒）。';
+            continue;
+        }
+        $tLen = function_exists('mb_strlen') ? mb_strlen($t, 'UTF-8') : strlen($t);
+        if ($tLen > 50) {
+            $error = '分攤對象名稱最多 50 個字。';
+            continue;
+        }
+
+        $aNorm = str_replace(',', '', $a);
+        $cents = parseAmountCents($aNorm, 10);
+        if ($aNorm === '' || $cents === false || $cents <= 0) {
+            $error = '對象「' . $t . '」的分攤金額必須是大於 0 的正確數字（例如 500 或 500.50）。';
+            continue;
+        }
+
+        if (!isset($merged[$t])) {
+            $merged[$t] = 0;
+        }
+        $merged[$t] += $cents;
+    }
+
+    if ($error !== '') {
+        return ['splits' => [], 'formRows' => $formRows, 'error' => $error];
+    }
+
+    if (!$merged) {
+        return ['splits' => [], 'formRows' => [], 'error' => ''];
+    }
+
+    if ($totalCents <= 0) {
+        return [
+            'splits'   => [],
+            'formRows' => $formRows,
+            'error'    => '台幣總金額必須大於 0 才能設定對象分攤。',
+        ];
+    }
+
+    $splits   = [];
+    $sumCents = 0;
+    foreach ($merged as $targetName => $cents) {
+        $splits[]  = ['target' => $targetName, 'amount_cents' => $cents];
+        $sumCents += $cents;
+    }
+
+    if ($sumCents !== $totalCents) {
+        $diff = $totalCents - $sumCents;
+        if ($diff > 0) {
+            $msg = '分攤合計（' . formatCents($sumCents) . '）與台幣總金額（' . formatCents($totalCents) . '）不符，尚差 ' . formatCents($diff) . ' 元，請調整或點選「一鍵均分」。';
+        } else {
+            $msg = '分攤合計（' . formatCents($sumCents) . '）超出台幣總金額（' . formatCents($totalCents) . '）共 ' . formatCents(-$diff) . ' 元，請調整或點選「一鍵均分」。';
+        }
+        return ['splits' => [], 'formRows' => $formRows, 'error' => $msg];
+    }
+
+    return ['splits' => $splits, 'formRows' => $formRows, 'error' => ''];
+}
+
+/**
+ * 覆寫儲存單筆傳票的分攤明細（呼叫端需已開啟 transaction）。
+ *
+ * @param array<int, array{target:string, amount_cents:int}> $splits
+ */
+function saveEntrySplits(PDO $pdo, int $entryId, array $splits): void
+{
+    $del = $pdo->prepare('DELETE FROM entry_splits WHERE entry_id = :entry_id');
+    $del->execute([':entry_id' => $entryId]);
+
+    if (!$splits) {
+        return;
+    }
+
+    $ins = $pdo->prepare('
+        INSERT INTO entry_splits (entry_id, target, amount_cents)
+        VALUES (:entry_id, :target, :amount_cents)
+    ');
+    foreach ($splits as $sp) {
+        $ins->execute([
+            ':entry_id'     => $entryId,
+            ':target'       => $sp['target'],
+            ':amount_cents' => (int) $sp['amount_cents'],
+        ]);
+    }
+}

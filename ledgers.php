@@ -116,7 +116,7 @@ $archivedCount = (int) ($stmt->fetch()['archived_count'] ?? 0);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>帳本列表 - 全家人記帳系統</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261115-8">
+    <link rel="stylesheet" href="./assets/style.css?v=20261203-1">
 </head>
 <body>
     <div class="app">
@@ -167,19 +167,9 @@ $archivedCount = (int) ($stmt->fetch()['archived_count'] ?? 0);
                     <p class="alert error" role="alert"><?php echo h($msg !== '' ? $msg : '無法存取指定帳本，或您沒有該帳本的權限。'); ?></p>
                 <?php endif; ?>
 
-                <form method="POST" action="./ledgers.php" class="filters" aria-label="新增我的帳本">
-                    <input type="hidden" name="csrf_token" value="<?php echo h(csrfToken()); ?>">
-                    <input type="hidden" name="action" value="create_ledger_self">
-                    <label class="filter" style="flex: 1 1 240px;">
-                        <span class="filter-label">新增我的帳本</span>
-                        <input type="text" name="name" class="input filter-input" required maxlength="100" placeholder="例如 旅遊基金、孝親金" style="width: 100%; min-width: 0;">
-                    </label>
-                    <button type="submit" class="btn primary sm">建立帳本</button>
-                </form>
-
                 <?php if ($ledgers): ?>
                     <div class="table-wrap">
-                        <table class="table">
+                        <table class="table resp-table">
                             <thead>
                                 <tr>
                                     <th>帳本名稱</th>
@@ -190,19 +180,20 @@ $archivedCount = (int) ($stmt->fetch()['archived_count'] ?? 0);
                             </thead>
                             <tbody>
                                 <?php foreach ($ledgers as $ledger): ?>
-                                    <tr>
-                                        <td><strong><?php echo h($ledger['name']); ?></strong></td>
-                                        <td><span class="role-tag <?php echo h($ledger['access_role']); ?>"><?php echo h($ledger['access_role']); ?></span></td>
-                                        <td class="num hide-m"><?php echo h((string) $ledger['entry_count']); ?></td>
-                                        <td class="ctr">
+                                    <tr class="resp-row">
+                                        <td data-label="帳本名稱" class="resp-title-cell"><a class="ledger-link" href="./ledger.php?ledger_id=<?php echo h((string) $ledger['id']); ?>"><strong><?php echo h($ledger['name']); ?></strong></a></td>
+                                        <td data-label="您的身份"><span class="role-tag <?php echo h($ledger['access_role']); ?>"><?php echo h($ledger['access_role']); ?></span></td>
+                                        <td data-label="記錄數（未刪除）" class="num hide-m"><?php echo h((string) $ledger['entry_count']); ?></td>
+                                        <td data-label="操作" class="ctr resp-ops-cell">
                                             <span class="actions">
                                                 <a href="./ledger.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm">進入帳本</a>
+                                                <?php if ($ledger['access_role'] !== 'viewer'): ?>
+                                                    <a href="./add_entry.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm primary">＋ 新增記錄</a>
+                                                <?php endif; ?>
+                                                <a href="./target_report.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm secondary">對象統計</a>
                                                 <a href="./yearly_report.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm secondary">年度報表</a>
                                                 <a href="./quarterly_report.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm secondary">季度報表</a>
                                                 <a href="./comparison_report.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm secondary">收支比較報表</a>
-                                                <?php if ($ledger['access_role'] !== 'viewer'): ?>
-                                                    <a href="./add_entry.php?ledger_id=<?php echo h((string) $ledger['id']); ?>" class="btn sm secondary">新增記錄</a>
-                                                <?php endif; ?>
                                                 <?php if ($user['role'] === 'admin' || $ledger['access_role'] === 'owner'): ?>
                                                     <form method="POST" action="./ledgers.php" data-confirm="封存此帳本？封存後從列表隱藏，記錄完整保留，可隨時還原。">
                                                         <input type="hidden" name="csrf_token" value="<?php echo h(csrfToken()); ?>">
@@ -219,8 +210,21 @@ $archivedCount = (int) ($stmt->fetch()['archived_count'] ?? 0);
                         </table>
                     </div>
                 <?php else: ?>
-                    <p class="empty">您目前沒有可存取的帳本。在上方建立一本自己的，或洽管理員授權。</p>
+                    <p class="empty">您目前沒有可存取的帳本。在下方建立一本自己的，或洽管理員授權。</p>
                 <?php endif; ?>
+
+                <details class="filter-box create-ledger-box"<?php echo empty($ledgers) ? ' open' : ''; ?>>
+                    <summary class="filter-toggle">＋ 新增我的帳本</summary>
+                    <form method="POST" action="./ledgers.php" class="filters" aria-label="新增我的帳本">
+                        <input type="hidden" name="csrf_token" value="<?php echo h(csrfToken()); ?>">
+                        <input type="hidden" name="action" value="create_ledger_self">
+                        <label class="filter" style="flex: 1 1 240px;">
+                            <span class="filter-label">新帳本名稱</span>
+                            <input type="text" name="name" class="input filter-input" required maxlength="100" placeholder="例如 旅遊基金、孝親金" style="width: 100%; min-width: 0;">
+                        </label>
+                        <button type="submit" class="btn primary sm">建立帳本</button>
+                    </form>
+                </details>
 
             </main>
         </div>

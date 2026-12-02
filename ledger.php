@@ -1067,12 +1067,12 @@ if (!empty($_SESSION['voice_played'])) {
                                     <th>日期</th>
                                     <th>成員</th>
                                     <th>類別</th>
-                                    <th class="hide-m">幣別</th>
-                                    <th class="num hide-m">原幣金額</th>
-                                    <th class="num hide-m">匯率</th>
+                                    <th>幣別</th>
+                                    <th class="num">原幣金額</th>
+                                    <th class="num">匯率</th>
                                     <th class="num">台幣金額</th>
                                     <th class="receipt-col">收據</th>
-                                    <th class="hide-m">備註</th>
+                                    <th>備註</th>
                                     <th class="ctr">確認狀態</th>
                                     <th class="ctr print-control">留言</th>
                                     <th class="ctr print-control">操作</th>
@@ -1097,9 +1097,9 @@ if (!empty($_SESSION['voice_played'])) {
                                         <td class="mono"><?php echo h($entry['entry_date']); ?></td>
                                         <td><?php echo h($entry['username']); ?></td>
                                         <td><?php echo h($entry['category']); ?></td>
-                                        <td class="hide-m"><span class="currency-tag"><?php echo h($curr); ?></span></td>
-                                        <td class="num hide-m mono"><?php echo h(formatForeignAmount($origAmt, $curr)); ?></td>
-                                        <td class="num hide-m mono"><?php echo h(formatExchangeRate($rate)); ?></td>
+                                        <td><span class="currency-tag"><?php echo h($curr); ?></span></td>
+                                        <td class="num mono"><?php echo h(formatForeignAmount($origAmt, $curr)); ?></td>
+                                        <td class="num mono"><?php echo h(formatExchangeRate($rate)); ?></td>
                                         <td class="num <?php echo $entry['type'] === 'income' ? 'amt-in' : ($entry['type'] === 'expense' ? 'amt-out' : 'amt-neutral'); ?>"><?php echo h(($entry['type'] === 'income' ? '+' : ($entry['type'] === 'expense' ? '-' : '')) . formatCents((int) $entry['amount_cents'])); ?></td>
                                         <td class="receipt-col ctr">
                                             <?php if (!empty($entry['receipt_path'])): ?>
@@ -1110,7 +1110,7 @@ if (!empty($_SESSION['voice_played'])) {
                                                 <span class="meta">—</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="hide-m"><?php echo h($entry['note']); ?></td>
+                                        <td><?php echo h($entry['note']); ?></td>
                                         <td class="ctr">
                                             <?php
                                             $ackStatus = $entry['ack_status'] ?? 'pending';
